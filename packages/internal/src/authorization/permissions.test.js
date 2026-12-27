@@ -80,6 +80,16 @@ describe('isPermission', () => {
     expect(permissions).toHaveLength(20)
   })
 
+  it.fails.each([
+    { name: 'pages:read' },
+    { name: 'pages:content_edit' },
+    { name: 'pages:structure_edit' },
+    { name: 'pages:publish' },
+    { name: 'pages:delete' }
+  ])('ACCESS.GRANT-1: the permissions of pages are gone: $name', ({ name }) => {
+    expect(isPermission(name)).toBe(false)
+  })
+
   it('accepts every declared permission', () => {
     for (const permission of permissions) expect(isPermission(permission)).toBe(true)
   })

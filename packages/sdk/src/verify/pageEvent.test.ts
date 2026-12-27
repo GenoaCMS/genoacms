@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import type { JsonValue } from './canonical.js'
+import { Verifier } from './index.js'
+import * as keys from '../../test/keyManifests.js'
+import { root, signed, bucket } from '../../test/drafts.js'
 
 const PAGE_EVENT_MODULE = './pageEvent.js'
 
@@ -61,4 +64,37 @@ describe('a page event\'s payload', () => {
 
     expect(pageTreeDigest(TREE)).toBe(TREE_HEX)
   })
+})
+
+const SIGNING_MS = 60_000
+
+const received = async (type: string, payload: Record<string, string>): Promise<unknown> => {
+  const { source } = keys.recordingSource(bucket())
+  const verifier = new Verifier({ rootPublicKey: root.publicKey, source }) as any
+  return await verifier.compositionEvent(signed(type, payload))
+}
+
+const delivered = {
+  deliveryId: '3f2b8c1a-5d6e-4f70-8a9b-0c1d2e3f4a5b',
+  treeDigest: 'ab'.repeat(32),
+  sentAt: '2026-12-13T10:00:00.000Z'
+}
+
+describe('an event of before', () => {
+  it.fails.each([
+    { given: 'event', names: { event: 'page.built', composition: 'home' } },
+    { given: 'page', names: { event: 'composition.built', page: 'home' } }
+  ])('SIGNING.VERIFY-4: an event with a name of before is refused: $given', async ({ names }) => {
+    expect(await received('genoacms.compositionWebhook.v1', { ...delivered, ...names }))
+      .toEqual({ valid: false, reason: expect.stringMatching(/^composition-event-malformed: /) })
+  }, SIGNING_MS)
+
+  it.fails('SIGNING.VERIFY-4: an event signed under the type of before is refused', async () => {
+    const payload = { ...delivered, event: 'composition.built', composition: 'home' }
+
+    expect(await received('genoacms.pageWebhook.v1', payload)).toEqual({
+      valid: false,
+      reason: 'envelope-wrong-type: expected genoacms.compositionWebhook.v1, found genoacms.pageWebhook.v1'
+    })
+  }, SIGNING_MS)
 })

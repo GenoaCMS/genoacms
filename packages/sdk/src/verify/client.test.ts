@@ -298,6 +298,26 @@ describe('fetching a page tree', () => {
     expect(await verifier().pageTree('never-built')).toBeUndefined()
   })
 
+  it.fails('SDK.READ-2: a tree signed under the type of before is refused', async () => {
+    served['.genoacms/compositions/readables/home'] =
+      sign('ML-DSA-65', subordinateId, 'genoacms.pageTree.v1', treePayload as JsonValue, subordinate.secretKey, subordinateScheme)
+
+    expect(await (verifier() as any).compositionTree('home')).toEqual({
+      valid: false,
+      reason: 'envelope-wrong-type: expected genoacms.compositionTree.v1, found genoacms.pageTree.v1'
+    })
+  })
+
+  it.fails('SDK.READ-1, SDK.READ-2: a tree at the path of before is absent', async () => {
+    served['.genoacms/pages/readables/home'] =
+      sign('ML-DSA-65', subordinateId, 'genoacms.compositionTree.v1', treePayload as JsonValue, subordinate.secretKey, subordinateScheme)
+    const { source, reads } = keys.recordingSource(served)
+    const reading = new Verifier({ rootPublicKey: root.publicKey, source }) as any
+
+    expect(await reading.compositionTree('home')).toBeUndefined()
+    expect(reads).not.toContain('.genoacms/pages/readables/home')
+  })
+
   it('SDK.READ-2: refuses a tree whose node was repointed after signing', async () => {
     publish()
     const envelope = served['.genoacms/pages/readables/home'] as { payload: Record<string, unknown> }

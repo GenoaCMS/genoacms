@@ -34,6 +34,13 @@ async function expectUnauthorized (response: Response): Promise<void> {
   expect(body.includes('jsonrpc')).toBe(false)
 }
 
+interface ListedTool { name: string, inputSchema: unknown }
+
+const propertyNames = (schema: unknown): string[] => typeof schema !== 'object' || schema === null
+  ? []
+  : Object.entries(schema).flatMap(([key, value]) =>
+    [...(key === 'properties' ? Object.keys(value as object) : []), ...propertyNames(value)])
+
 beforeEach(() => {
   memory.clear()
   clearDeclarations()
@@ -112,6 +119,18 @@ describe('the MCP endpoint', () => {
     expect(records).toEqual([])
     const declaredAnswer = await callEndpoint({ token: TOKEN, body: listPages })
     expect(await declaredAnswer.json()).toMatchObject({ result: { structuredContent: expect.any(Object) } })
+  })
+
+  it.fails('AGENT.TOOL-8, AGENT.TOOL-9, AGENT.TOOL-15: the tools name compositions, and none names a page', async () => {
+    const response = await callEndpoint({ token: TOKEN, body: listTools })
+    const { result } = await response.json() as { result: { tools: ListedTool[] } }
+    const names = result.tools.map(tool => tool.name)
+    const arguments_ = result.tools.flatMap(tool => propertyNames(tool.inputSchema))
+
+    expect(names).toEqual(expect.arrayContaining(
+      ['list_compositions', 'get_composition', 'create_composition', 'build_composition', 'delete_composition']
+    ))
+    expect([...names, ...arguments_].filter(name => /page/i.test(name) && name !== 'pageToken')).toEqual([])
   })
 
   it('AGENT.ACCOUNT-6: an agent without roles is answered, and denied what it asks for', async () => {

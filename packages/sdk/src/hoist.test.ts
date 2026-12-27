@@ -3,6 +3,7 @@ import { JSDOM } from 'jsdom'
 import { Verifier, UnreachableError, pageTreePath, publicationPath, type Source } from './verify/client.js'
 import type { JsonValue } from './verify/canonical.js'
 import { hoistGenoa } from './index.js'
+import * as packageRoot from './index.js'
 import * as keys from '../test/keyManifests.js'
 import { dynamicNode, pageOf } from '../test/pages.js'
 import { BRIDGE_URL, bridgeCallerNode } from '../test/bridgeComponent.js'
@@ -86,6 +87,20 @@ describe('hoisting the SDK', () => {
     expect(reads).toEqual([keys.MANIFEST_PATH])
     expect(await genoa.verifier.component({ uid: UID, publicationId: ELSEWHERE_ID, type: 'dynamic' }))
       .toMatchObject({ valid: true, value: { executable: { platform: ELSEWHERE_PLATFORM } } })
+  }, SIGNING_MS)
+
+  it.fails('SDK.INIT-1: no export and no member of the hoist names a page', async () => {
+    const { source } = keys.recordingSource(bucket())
+
+    const genoa = await hoistGenoa({ rootPublicKey: root.publicKey, storage: source })
+    const names = [
+      ...Object.keys(packageRoot),
+      ...Object.keys(genoa),
+      ...Object.keys(genoa.verifier),
+      ...Object.getOwnPropertyNames(Verifier.prototype)
+    ]
+
+    expect(names.filter(name => /page/i.test(name))).toEqual([])
   }, SIGNING_MS)
 
   it('SDK.INIT-1: a reading hoist rejects an absent, unreachable or refused manifest', async () => {

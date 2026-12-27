@@ -267,6 +267,22 @@ describe.skipIf(!enabled).sequential('pages through the running server', { timeo
 
       expect((await readTree(name)).type).toBe('genoacms.pageTree.v1')
     })
+
+    it.fails('COMPONENTS.J-6a, COMPONENTS.TREE-1: a built composition is stored under the new path and type', async () => {
+      const { page } = session
+      await build(page, name)
+
+      const tree = JSON.parse(await objectText(`.genoacms/compositions/readables/${name}`)) as PageTree
+      expect(tree.type).toBe('genoacms.compositionTree.v1')
+      expect(await objectsUnder('.genoacms/pages/')).toStrictEqual([])
+    })
+
+    it.fails('COMPONENTS.COMPOSITION-3: the address of before is not served', async () => {
+      const { page } = session
+      const response = await page.goto('/components/pages')
+
+      expect(response?.status()).toBe(404)
+    })
   })
 
   describe('composing a page', () => {

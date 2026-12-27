@@ -5,7 +5,7 @@ import { hoistGenoa } from '../index.js'
 import * as keys from '../../test/keyManifests.js'
 import {
   DRAFT_DOCUMENT, TREE_DOCUMENT, SIGNED_AT, root, current, currentId, heroTree, signed, draftPayload,
-  delegatedDraft, signedGrant, ephemeral, NOW, bucket
+  delegatedDraft, signedGrant, ephemeral, NOW, bucket, GRANT_DOCUMENT, grantPayload
 } from '../../test/drafts.js'
 
 /** SDK.PREVIEW-1: the format of a page draft signed by a delegated key under a grant (SDK.PREVIEW-4), against real signatures. */
@@ -145,5 +145,26 @@ describe('reading a signed page draft', () => {
       expect(await readDraft(signedDraft(TREE, { signedAt })))
         .toMatchObject({ valid: true, value: { signedAt } })
     }
+  }, SIGNING_MS)
+})
+
+describe('a draft of before', () => {
+  it.fails('SDK.PREVIEW-1: a draft signed under the type of before is refused', async () => {
+    const draft = signed('genoacms.pageDraft.v1', draftPayload(TREE), ephemeral)
+
+    expect(await (verifierOf() as any).compositionDraft(draft, signedGrant(), NOW)).toEqual({
+      valid: false,
+      reason: 'envelope-wrong-type: expected genoacms.compositionDraft.v1, found genoacms.pageDraft.v1'
+    })
+  }, SIGNING_MS)
+
+  it.fails('SDK.PREVIEW-4: a grant for a page is refused', async () => {
+    const members: Record<string, unknown> = grantPayload()
+    delete members.composition
+    const grant = signed(GRANT_DOCUMENT, { ...members, page: 'home' })
+    const draft = signed('genoacms.compositionDraft.v1', draftPayload(TREE), ephemeral)
+
+    expect(await (verifierOf() as any).compositionDraft(draft, grant, NOW))
+      .toEqual({ valid: false, reason: 'preview-grant-malformed: payload' })
   }, SIGNING_MS)
 })
