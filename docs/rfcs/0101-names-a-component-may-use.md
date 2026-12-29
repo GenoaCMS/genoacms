@@ -34,6 +34,7 @@ declare const window: any             // leaves nothing in the build, and hid th
 return { window }                     // was not seen as a use
 passthrough.count++                   // changes what the component was given
 Array.prototype.map = other           // changes what every script of the page uses
+Array = other                         // the same
 const { constructor } = () => 0       // leads to Function
 node.ownerDocument                    // leads from a node to the page
 ```
@@ -93,6 +94,8 @@ A published component keeps running. The list is asked when a component is publi
 **Blindspots & missed edge cases**
 - A component on a page can still find the window through a browser event: `event.view` is the window itself. The name is too ordinary to refuse.
 - `console` and `performance` belong to the whole page. A component can write to the first, and read from the second when other parts of the page loaded.
+- `Blob` with `URL.createObjectURL` makes an address on the site itself. A page a component puts there runs with the rights of the site, once a visitor opens it.
+- `Object.freeze(Array.prototype)` is not refused, though every script of the page meets it. Nobody writes it by mistake.
 - `setTimeout` with a text is refused only when the text is written out. With a variable it still runs text as code.
 
 <!-- Plane 2 — Implementation & Proof (Agent Blueprint). -->
@@ -123,7 +126,8 @@ A published component keeps running. The list is asked when a component is publi
 - So `scanAssembled` gets the platform, and each rule gets it in one context object beside the shape and the origins.
 - The platform is the resolved one: `index.ts` takes a request without a platform for `web-esmodule`, and the rule must do the same.
 - A call of `require` is looked for in the assembled source, no longer in the bare body. So an attribute may be named `require`. `import`, `export` and `import()` stay with the bare body.
-- `compileBundle` for the web refuses a call of `require` as before, so it asks for that in the assembled source too.
+- The function the adapter declares around the body, `component`, is no declaration of the body, so its name is refused.
+- `compileBundle` refuses a call of `require` as before, so it asks for that in the assembled source too.
 - `require` that is only mentioned is a name like any other, `SAST-02`.
 - `wasm` keeps today's names and today's message.
 - The parameters the adapter adds for itself stay declared: `__genoaNet` is emptied before the body runs, and a name of the guards that the body takes gets a suffix.
@@ -139,17 +143,19 @@ A read is reported where the access starts, `a` in `a.b`, or where the element o
 
 `SAST-03` uses it for `constructor` and `__proto__`, and for `setPrototypeOf` when it is read of the `Object` nothing declares. `SAST-02` uses it for `ownerDocument` and `defaultView`.
 
-**Changing a member.** `changedMembers(sourceFile)` in `sast/nodes.ts` finds each member access that is changed:
+**Changing a member.** `changesIn(sourceFile)` in `sast/nodes.ts` finds each member access, and each name, that is changed:
 
 - the left side of an assignment operator, and each target inside a pattern there
 - the head of `for … of` and `for … in`, also a pattern in it
 - the operand of `++`, `--` and `delete`
-- the object a method that changes an array is called on, `a.push()` and `a['push']()`. This one counts for `SAST-11` alone
+- the object a method that changes an array is called on, `a.push()` and `a['push']()`
 - the first argument of `Object.assign`, `Object.defineProperty` and `Object.defineProperties`, when nothing declares `Object`. Here the name itself counts too, as in `Object.assign(Math, …)`
 
-`SAST-11` takes those that start at a parameter of the entry function, `SAST-03` those that start at an allowed name nothing declares. Parentheses, `as`, `<T>a`, `satisfies` and `!` are looked through, everywhere in the chain, and around
+`SAST-11` takes those that start at a parameter of the entry function, `SAST-03` those that start at an allowed name nothing declares.
+A parameter that is set again, `cards = []`, changes nothing that was given, so `SAST-11` leaves it alone. Parentheses, `as`, `<T>a`, `satisfies`, `!` and the last part of `(0, a)` are looked through, everywhere in the chain, and around
 the method that is called: `(a.push as any)(1)`. The functions of `Object` are found as `Object.assign`, `Object['assign']`,
 `` Object[`assign`] ``, each with `?.`, and with `Object` looked through the same way, also for `setPrototypeOf`. One taken from a pattern is not followed. `a.push.call(a, 1)` is not followed.
+Of `a ? b : c`, `b || c`, `b && c` and `b ?? c` each side counts, so `(passthrough.list ?? []).push(1)` is refused. The text given to `setTimeout` is looked at the same way.
 
 **The binding.** `sast/binding.ts` says the new intent for each rule, and spells the list from `names.ts`. The evidence corpus gets the new cases, and the entry `ownerDocument-of-a-node-it-holds` is refused now.
 
@@ -162,11 +168,11 @@ the method that is called: `(a.push as any)(1)`. The functions of `Object` are f
 | File | Change |
 | :-- | :-- |
 | `packages/language-adapter-ts/src/sast/names.ts` | New: the list |
-| `packages/language-adapter-ts/src/sast/nodes.ts`, `scan.ts`, `binding.ts` | `freeNames`, `readsOf`, `changedMembers`; the platform; the binding |
+| `packages/language-adapter-ts/src/sast/nodes.ts`, `scan.ts`, `binding.ts` | `freeNames`, `readsOf`, `changesIn`; the platform; the binding |
 | `packages/language-adapter-ts/src/sast/rules/dynamicExecution.ts`, `moduleIsolation.ts`, `resourceUse.ts`, `declaredBounds.ts` | The rules, and the context object |
 | `packages/language-adapter-ts/src/sast/binding.test.ts` | `SAST-02` is spelled from the list |
 | `docs/architecture/components/catalog.md` | COMPONENTS.F-24 says what is left |
-| `packages/language-adapter-ts/src/index.ts` | Gives `scanAssembled` the platform |
+| `packages/language-adapter-ts/src/index.ts`, `src/wasm/compile.ts` | The platform for `scanAssembled`. Compiling asks for a call of `require` in the assembled source |
 | `packages/language-adapter-ts/evidence/corpus.ts` | The new cases |
 | `packages/sdk/src/execute/attacks.test.ts` | Its text says what the ruleset is now. No assertion changes |
 | `packages/docs/src/routes/guide/consumer/+page.md`, `guide/language-adapters/+page.md` | The guides |
@@ -190,7 +196,7 @@ All through `analyze` of the adapter, for `web-esmodule` unless a row says other
 | `COMPONENTS.CODE-11: what is no use is left alone: $name` | Each uncounted row of the table above, with the name `self`, also `extends Array<self>`, and `new.target` | `analyze` | No diagnostic |
 | `COMPONENTS.CODE-11: a declaration that leaves nothing declares nothing: $name` | `declare const`, `declare function`, `declare class`, `declare enum`, a function without a body, an `interface`, a `type`, each of the name `self` and then used | `analyze` | One `SAST-02`, at the use |
 | `COMPONENTS.CODE-11: what the body declares is its own: $name` | `const`, `let`, `var`, a function, a class, an enum, a parameter, a `catch` variable, a loop variable, a name from a pattern, each `self` | It is used in its scope, and in another test outside it | No diagnostic, then `SAST-02` |
-| `COMPONENTS.CODE-11: compiling refuses a call of require too` | `require("os")` | `compileBundle` for the web | `SAST-04` and `SAST-06`, and no build |
+| `COMPONENTS.CODE-11: compiling refuses a call of require too: %s` | `require("os")` | `compileBundle`, for the web and for `wasm` | `SAST-04` and `SAST-06`, and no build |
 | `COMPONENTS.CODE-11: the parameters need no entry` | An attribute of each type, one named `require` and called, `dom`, `bridge`, `passthrough` | Each is used | No diagnostic |
 | `COMPONENTS.CODE-11: each use is reported` | `self` twice on two lines | `analyze` | Two diagnostics, two lines |
 | `COMPONENTS.CODE-11: the demo components can be published: $name` | The four bodies of the demo site with their attributes | `analyze` | No fatal diagnostic |
@@ -198,7 +204,8 @@ All through `analyze` of the adapter, for `web-esmodule` unless a row says other
 | `COMPONENTS.CODE-11: a request without a platform` | `self`, and no `platform` | `analyze` | `SAST-02` |
 
 The places: `{ self }`, `extends self`, `extends self.Foo`, a default in a pattern, a decorator, a tagged template. Also `typeof self` as a value, a computed key, a static block, `\u0073elf`,
-and a function below the `return`.
+and a function below the `return`. Last, a default in front of a `var` of the same name, `(a = self) => { var self }`.
+A link in a comment is no use.
 
 The refused names: `self`, `top`, `parent`, `frames`, `opener`, `location`, `history`, `sessionStorage`, `indexedDB`, `caches`, `cookieStore`, `postMessage`, `open`, `alert`,
 `customElements`, `WebAssembly`, `Reflect`, `Proxy`, `Audio`, `arguments`, `window`, `document`, `HTMLelement`, `SVGelement`, `HTMLFoo`, `HTMLInputElementExtra`, `HTML1Element`,
@@ -214,6 +221,9 @@ The refused names: `self`, `top`, `parent`, `frames`, `opener`, `location`, `his
 | `COMPONENTS.CODE-12: what only looks like it: $name` | A class with a `constructor`, the text `'constructor'`, a variable named `ownerDocument`, an object written with such a member, a type with one, `setPrototypeOf` of a value of its own | `analyze` | No diagnostic |
 | `COMPONENTS.CODE-12: what was given cannot be changed: $name` | A member of `passthrough` and of a slot, in each way the implementation lists, also behind each thing that is looked through | `analyze` | `SAST-11` |
 | `COMPONENTS.CODE-12: what every script shares cannot be changed: $name` | `Array.prototype.map`, `Math.random` and `HTMLDivElement.prototype.remove` changed in the same ways, and `Math` given to the three functions of `Object` | `analyze` | `SAST-03` |
+| `COMPONENTS.CODE-12: what every script shares cannot be replaced: $name` | `Array`, `Math` and `String` set in each way of changing, `Array.prototype.push(1)` | `analyze` | `SAST-03` |
+| `COMPONENTS.CODE-12: a choice hides nothing: $name` | A given value, a built-in, `Object` and `setTimeout`, each behind a comma or as one side of a choice | `analyze` | The rule of the case |
+| `COMPONENTS.CODE-12: its own names can be set again: $name` | `cards = []`, a variable named `Array`, a method on what `Object.keys` returned | `analyze` | No diagnostic |
 | `COMPONENTS.CODE-12: its own values can be changed: $name` | An object, an array and a counter of the body, a parameter of its own helper and of a callback, a variable of its own named `Math`, and one named `Object` | Each way of changing | No diagnostic |
 | `COMPONENTS.CODE-12: comparing changes nothing: $name` | The eight comparisons on a member of `passthrough` | `analyze` | No diagnostic |
 | `COMPONENTS.CODE-12: the rules hold for wasm` | One body for each row of the statement, in the language of `wasm` | `analyze` for `wasm` | The rule of the row |

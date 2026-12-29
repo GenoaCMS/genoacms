@@ -232,6 +232,7 @@ A body in TypeScript for `web-esmodule` uses the parameters of its signature (CO
 | time | `setTimeout`, `clearTimeout`, `setInterval`, `clearInterval`, `requestAnimationFrame`, `cancelAnimationFrame`, `queueMicrotask`, `performance` |
 | page | `Node`, `Element`, `HTMLElement`, `SVGElement`, each name of the form `HTML…Element` or `SVG…Element`, `Event`, `CustomEvent`, `IntersectionObserver`, `ResizeObserver`, `matchMedia` |
 | drawing | `Path2D`, `ImageData` |
+| data | `FormData`, `Blob`, `AbortController` |
 | other | `console`, `crypto` |
 
 Any other name is refused with a `fatal` diagnostic where it stands, once for each use. The first matching row decides it:
@@ -258,8 +259,8 @@ In a body in TypeScript, for every platform, each of these is a `fatal` diagnost
 | :-- | :-- |
 | reads `constructor` or `__proto__` | `SAST-03` |
 | reads `ownerDocument` or `defaultView`, which lead from a node to the page | `SAST-02` |
-| changes a member of a parameter of the signature, at any depth, or calls a method on one that changes an array | `SAST-11` |
-| changes a member of a name CODE-11 allows, at any depth, such as `Array.prototype.map` | `SAST-03` |
+| changes a member of a parameter of the signature, at any depth, or calls an array-changing method on one | `SAST-11` |
+| changes a name CODE-11 allows, or a member of it the same way: `Array.prototype.map = other` | `SAST-03` |
 | gives one of those two to `Object.assign`, `Object.defineProperty` or `Object.defineProperties` as the object to change | the rule of its row |
 | reads `setPrototypeOf` of `Object` | `SAST-03` |
 
