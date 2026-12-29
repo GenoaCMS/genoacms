@@ -1,6 +1,8 @@
 import { Project } from 'ts-morph'
 import type { SourceFile } from 'ts-morph'
-import type { ComponentShape, SecurityRuleDiagnostic } from '@genoacms/internal/languageAdapter'
+import type { SecurityRuleDiagnostic } from '@genoacms/internal/languageAdapter'
+import type { Assembly } from '../emit.js'
+import type { RuleContext } from './nodes.js'
 import {
   noDynamicEvaluation,
   noGlobalScopeAccess,
@@ -9,6 +11,7 @@ import {
 import {
   noModuleImport,
   noDynamicImports,
+  noRequire,
   noUnrestrictedNetworkCalls
 } from './rules/moduleIsolation.js'
 import { requireDeclaredBounds } from './rules/declaredBounds.js'
@@ -34,18 +37,7 @@ import {
  * the line the author is looking at, so shifting it by the prologue would move it off the fault.
  */
 
-/**
- * A rule reads the parsed source, and the shape when it needs to know what a parameter *is*.
- *
- * Only `SAST-07` uses the shape — whether a value may size a loop is a fact about the attribute
- * behind the parameter, not about the code. Passed to every rule rather than special-casing one, so
- * adding the next rule that needs it changes nothing here.
- */
-type Rule = (
-  sourceFile: SourceFile,
-  shape: ComponentShape,
-  fetchOrigins: readonly string[]
-) => SecurityRuleDiagnostic[]
+type Rule = (sourceFile: SourceFile, context: RuleContext) => SecurityRuleDiagnostic[]
 
 /** Read the author's body, where an import is still an import. */
 const BODY_RULES: Rule[] = [noModuleImport, noDynamicImports]
@@ -55,6 +47,7 @@ const ASSEMBLED_RULES: Rule[] = [
   noDynamicEvaluation,
   noGlobalScopeAccess,
   noPrototypeManipulation,
+  noRequire,
   noUnrestrictedNetworkCalls,
   requireDeclaredBounds,
   noUnboundedLoops,
@@ -73,22 +66,22 @@ const ASSEMBLED_RULES: Rule[] = [
 const parse = (source: string, name: string): SourceFile =>
   new Project({ useInMemoryFileSystem: true }).createSourceFile(name, source)
 
-const runAll = (
-  rules: Rule[],
-  sourceFile: SourceFile,
-  shape: ComponentShape,
-  fetchOrigins: readonly string[]
-): SecurityRuleDiagnostic[] => rules.flatMap(rule => rule(sourceFile, shape, fetchOrigins))
+const runAll = (rules: Rule[], sourceFile: SourceFile, context: RuleContext): SecurityRuleDiagnostic[] =>
+  rules.flatMap(rule => rule(sourceFile, context))
 
 /** Diagnostics already in the author's coordinates. */
-const scanBody = (
-  body: string, shape: ComponentShape, fetchOrigins: readonly string[] = []
-): SecurityRuleDiagnostic[] => runAll(BODY_RULES, parse(body, 'body.ts'), shape, fetchOrigins)
+const scanBody = (body: string, context: RuleContext): SecurityRuleDiagnostic[] =>
+  runAll(BODY_RULES, parse(body, 'body.ts'), context)
 
 /** Diagnostics in assembled coordinates, which the caller maps back. */
-const scanAssembled = (
-  source: string, shape: ComponentShape, fetchOrigins: readonly string[] = []
-): SecurityRuleDiagnostic[] =>
-  runAll(ASSEMBLED_RULES, parse(source, 'component.ts'), shape, fetchOrigins)
+const scanAssembled = (source: string, context: RuleContext): SecurityRuleDiagnostic[] =>
+  runAll(ASSEMBLED_RULES, parse(source, 'component.ts'), context)
 
-export { scanBody, scanAssembled }
+// COMPONENTS.CODE-11
+const scanImports = (body: string, assembly: Assembly, context: RuleContext): SecurityRuleDiagnostic[] => [
+  ...scanBody(body, context),
+  ...runAll([noRequire], parse(assembly.source, 'component.ts'), context)
+    .map(diagnostic => ({ ...diagnostic, line: (diagnostic.line as number) - assembly.prologueLines }))
+]
+
+export { scanBody, scanAssembled, scanImports }

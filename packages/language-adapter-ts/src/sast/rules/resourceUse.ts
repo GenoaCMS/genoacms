@@ -1,7 +1,7 @@
 import { Node, SyntaxKind } from 'ts-morph'
 import type { FunctionDeclaration, Node as TsNode, SourceFile } from 'ts-morph'
 import type { ComponentShape, SecurityRuleDiagnostic } from '@genoacms/internal/languageAdapter'
-import { violation, locate } from '../nodes.js'
+import { violation, locate, changesIn, changesWhatWasGiven } from '../nodes.js'
 
 /**
  * What a component may spend, and what it may write to: `SAST-08`, `SAST-09`, `SAST-10`, `SAST-11`.
@@ -128,28 +128,6 @@ const boundMemoryAllocation = (sourceFile: SourceFile): SecurityRuleDiagnostic[]
     }))
 }
 
-/** Methods that change the array they are called on rather than returning a new one. */
-const MUTATORS = ['push', 'pop', 'shift', 'unshift', 'splice', 'sort', 'reverse', 'fill', 'copyWithin']
-
-/** The identifier an access chain starts from: `passthrough` in `passthrough.a.b`. */
-const rootOf = (node: TsNode): TsNode => {
-  let current = node
-  while (Node.isPropertyAccessExpression(current) || Node.isElementAccessExpression(current)) {
-    current = current.getExpression()
-  }
-  return current
-}
-
-const isAssignment = (operator: SyntaxKind): boolean =>
-  operator >= SyntaxKind.FirstAssignment && operator <= SyntaxKind.LastAssignment
-
-/** Whether an expression is rooted in something the component was handed. */
-const isGiven = (node: TsNode): boolean => {
-  const root = rootOf(node)
-  if (!Node.isIdentifier(root)) return false
-  return (root.getSymbol()?.getDeclarations() ?? []).some(Node.isParameterDeclaration)
-}
-
 /**
  * `SAST-11` — a component may not write to what it was given.
  *
@@ -158,33 +136,18 @@ const isGiven = (node: TsNode): boolean => {
  * another did, which no signature covers and no page re-render preserves.
  *
  * Rebinding the parameter itself — `cards = []` — is not this: it changes nothing the caller can see.
+ * COMPONENTS.CODE-12
  */
-const noGlobalSideEffects = (sourceFile: SourceFile): SecurityRuleDiagnostic[] => {
-  const assignments = sourceFile
-    .getDescendantsOfKind(SyntaxKind.BinaryExpression)
-    .filter(expression => isAssignment(expression.getOperatorToken().getKind()))
-    .map(expression => expression.getLeft())
-    .filter(target =>
-      (Node.isPropertyAccessExpression(target) || Node.isElementAccessExpression(target)) &&
-      isGiven(target))
-
-  const mutations = sourceFile
-    .getDescendantsOfKind(SyntaxKind.CallExpression)
-    .filter(call => {
-      const callee = call.getExpression()
-      return Node.isPropertyAccessExpression(callee) &&
-        MUTATORS.includes(callee.getName()) &&
-        isGiven(callee.getExpression())
-    })
-
-  return [...assignments, ...mutations].map(node => violation(
-    'SAST-11',
-    sourceFile,
-    node.getStart(),
-    'This writes to something the component was given rather than to its own state. That value is ' +
-    'shared with the application rendering the composition and with the other components in it.'
-  ))
-}
+const noGlobalSideEffects = (sourceFile: SourceFile): SecurityRuleDiagnostic[] =>
+  changesIn(sourceFile)
+    .filter(changesWhatWasGiven)
+    .map(({ node }) => violation(
+      'SAST-11',
+      sourceFile,
+      node.getStart(),
+      'This writes to something the component was given rather than to its own state. That value is ' +
+      'shared with the application rendering the composition and with the other components in it.'
+    ))
 
 export { noUnboundedLoops, noUnboundedRecursion, boundMemoryAllocation, noGlobalSideEffects }
 export { SIZED }

@@ -321,6 +321,56 @@ const SHARED_CHANGES = [
   ].map(written)
 ]
 
+const REPLACED = [
+  'Array = 1',
+  'Math ??= 1',
+  'Math++',
+  '(Array as any) = 1',
+  '[String] = [1]',
+  '({ Array } = {})',
+  '({ x: Array } = {})',
+  'for (Math of [1]) {}',
+  'Array.prototype.push(1)'
+].map(written)
+
+const chosen = (rule: string, statements: string[]) =>
+  statements.map(statement => ({ rule, ...written(statement) }))
+
+const CHOSEN = [
+  ...chosen('SAST-11', [
+    '(passthrough.held ?? []).push(1)',
+    '(passthrough.held || {}).deep = 1',
+    '(heading && passthrough).held = 1',
+    '(heading ? {} : passthrough).held++',
+    '(heading ? passthrough : cards).held = 1',
+    'delete (0, passthrough).held',
+    '[(0, passthrough).held] = [1]',
+    'Object.assign(passthrough.held ?? {}, {})',
+    '(0, Object.assign)(passthrough, {})'
+  ]),
+  ...chosen('SAST-03', [
+    '(0, Array.prototype).map = 1',
+    '(heading ? Math : {}).random = 1',
+    '(0, Object).assign(Math, {})',
+    'Object.assign((0, Math), {})',
+    'const read = (0, Object).setPrototypeOf',
+    'const { setPrototypeOf } = heading ? Object : {}'
+  ]),
+  ...chosen('SAST-01', [
+    "(0, setTimeout)('text', 0)",
+    "setTimeout(('text'), 0)",
+    "setTimeout('text' as any, 0)",
+    "setTimeout(heading ? 'text' : () => 1, 0)"
+  ])
+]
+
+const REBOUND = [
+  { name: 'a value of its own, chosen', body: 'const own: any = {}\n;(own.held ?? []).push(passthrough.held ?? 1)\n;(passthrough.held ? own : {}).held = 1\nreturn heading' },
+  { name: 'a parameter', body: 'cards = []\npassthrough = {}\nreturn heading' },
+  { name: 'a variable named Array', body: 'let Array: any = 1\nArray = 2\nreturn String(Array)' },
+  { name: 'what a built-in returned', body: 'Object.keys({}).sort()\nArray.from([1]).fill(2)\nreturn heading' }
+]
+
 const OWN_WAYS_SEEN = [
   change((a, b) => `${a}.${b} = 1`),
   change((a, b) => `${a}.${b} += 1`),
@@ -442,17 +492,17 @@ const NOT_FOLLOWED = [
 describe('what leads out of a component', () => {
   it.each(READS_SEEN)('COMPONENTS.CODE-12: a member that leads out cannot be read: $name', expectTheRead)
 
-  it.fails.each(READS_NOT_SEEN)('COMPONENTS.CODE-12: a member that leads out cannot be read: $name', expectTheRead)
+  it.each(READS_NOT_SEEN)('COMPONENTS.CODE-12: a member that leads out cannot be read: $name', expectTheRead)
 
   it.each(CALLS_REPORTED_ONCE)('COMPONENTS.CODE-12: a call is reported once: $name', async ({ body }) => {
     expect(await analyzed(body)).toEqual([refusal('SAST-03', 2)])
   })
 
-  it.fails.each(READS_LOOKED_THROUGH)('COMPONENTS.CODE-12: a member that leads out cannot be read: $name', async ({ body }) => {
+  it.each(READS_LOOKED_THROUGH)('COMPONENTS.CODE-12: a member that leads out cannot be read: $name', async ({ body }) => {
     expect(await analyzed(body)).toEqual([refusal('SAST-03', 2)])
   })
 
-  it.fails('COMPONENTS.CODE-12: a declaration that leaves nothing hides no Object', async () => {
+  it('COMPONENTS.CODE-12: a declaration that leaves nothing hides no Object', async () => {
     expect(await analyzed(DECLARED_OBJECT)).toEqual([refusal('SAST-03', 2)])
   })
 
@@ -460,7 +510,7 @@ describe('what leads out of a component', () => {
     expect(await analyzed(body)).toEqual([])
   })
 
-  it.fails.each(OWN_OBJECT_LOOK_ALIKES)('COMPONENTS.CODE-12: what only looks like it: $name', async ({ body }) => {
+  it.each(OWN_OBJECT_LOOK_ALIKES)('COMPONENTS.CODE-12: what only looks like it: $name', async ({ body }) => {
     expect(await analyzed(body)).toEqual([])
   })
 })
@@ -470,19 +520,31 @@ describe('what a component may change', () => {
     expect(await analyzed(body)).toEqual([refusal('SAST-11', 2)])
   })
 
-  it.fails.each(changesOf(GIVEN, GIVEN_NOT_SEEN))('COMPONENTS.CODE-12: what was given cannot be changed: $name', async ({ body }) => {
+  it.each(changesOf(GIVEN, GIVEN_NOT_SEEN))('COMPONENTS.CODE-12: what was given cannot be changed: $name', async ({ body }) => {
     expect(await analyzed(body)).toEqual([refusal('SAST-11', 2)])
   })
 
-  it.fails.each(SHARED_CHANGES)('COMPONENTS.CODE-12: what every script shares cannot be changed: $name', async ({ body }) => {
+  it.each(SHARED_CHANGES)('COMPONENTS.CODE-12: what every script shares cannot be changed: $name', async ({ body }) => {
     expect(await analyzed(body)).toEqual([refusal('SAST-03', 2)])
+  })
+
+  it.each(REPLACED)('COMPONENTS.CODE-12: what every script shares cannot be replaced: $name', async ({ body }) => {
+    expect(await analyzed(body)).toEqual([refusal('SAST-03', 2)])
+  })
+
+  it.each(CHOSEN)('COMPONENTS.CODE-12: a choice hides nothing: $name', async ({ body, rule }) => {
+    expect(await analyzed(body)).toEqual([refusal(rule, 2)])
+  })
+
+  it.each(REBOUND)('COMPONENTS.CODE-12: its own names can be set again: $name', async ({ body }) => {
+    expect(await analyzed(body)).toEqual([])
   })
 
   it.each(OWN_ALTERED_UNSEEN)('COMPONENTS.CODE-12: its own values can be changed: $name', async ({ body }) => {
     expect(await analyzed(body)).toEqual([])
   })
 
-  it.fails.each(OWN_ALTERED_SEEN)('COMPONENTS.CODE-12: its own values can be changed: $name', async ({ body }) => {
+  it.each(OWN_ALTERED_SEEN)('COMPONENTS.CODE-12: its own values can be changed: $name', async ({ body }) => {
     expect(await analyzed(body)).toEqual([])
   })
 
@@ -496,7 +558,7 @@ describe('where the rules hold and where they end', () => {
     expect(await analyzed(body, 'wasm')).toEqual([refusal(rule, 1)])
   })
 
-  it.fails.each(WASM_NOT_YET)('COMPONENTS.CODE-12: the rules hold for wasm', async ({ body, rule }) => {
+  it.each(WASM_NOT_YET)('COMPONENTS.CODE-12: the rules hold for wasm', async ({ body, rule }) => {
     expect(await analyzed(body, 'wasm')).toEqual([refusal(rule, 1)])
   })
 

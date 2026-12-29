@@ -15,7 +15,8 @@ import { compileToWasm } from './wasm/compile.js'
 import { signatureOf as wasmSignatureOf } from './wasm/signature.js'
 import { refusedNames } from './wasm/names.js'
 import { closedBody } from './sast/closed.js'
-import { scanBody, scanAssembled } from './sast/scan.js'
+import { scanBody, scanAssembled, scanImports } from './sast/scan.js'
+import type { Platform, RuleContext } from './sast/nodes.js'
 import { injectGuards } from './guards/inject.js'
 import { DEFAULT_TARGET } from './target.js'
 
@@ -37,6 +38,7 @@ const reported = (diagnostics: Diagnostic[], prologueLines: number): Diagnostic[
 const isFatal = (diagnostic: Diagnostic): boolean => diagnostic.severity === 'fatal'
 
 interface PlatformCompiler {
+  name: Platform
   signatureOf: (shape: ComponentShape) => Signature
   refusalsOf: (assembly: Assembled) => Diagnostic[]
   compile: (request: CompilationRequest, assembly: Assembled, target: string) => Promise<Build>
@@ -44,8 +46,12 @@ interface PlatformCompiler {
   platformBound: boolean
 }
 
+const contextOf = (
+  { shape, fetchOrigins = [] }: AnalysisRequest | CompilationRequest, platform: Platform
+): RuleContext => ({ shape, fetchOrigins, platform })
+
 const compileForWeb = async (request: CompilationRequest, assembly: Assembled, target: string): Promise<Build> => {
-  const refused = scanBody(request.body, request.shape)
+  const refused = scanImports(request.body, assembly, contextOf(request, 'web-esmodule'))
   if (refused.length > 0) return { diagnostics: refused }
 
   const guarded = injectGuards(assembly.source, request.ceilings, assembly.prologueLines, request.fetchOrigins)
@@ -54,6 +60,7 @@ const compileForWeb = async (request: CompilationRequest, assembly: Assembled, t
 }
 
 const WEB: PlatformCompiler = {
+  name: 'web-esmodule',
   signatureOf: webSignatureOf,
   refusalsOf: () => [],
   compile: compileForWeb,
@@ -62,7 +69,13 @@ const WEB: PlatformCompiler = {
 
 const PLATFORMS: Record<string, PlatformCompiler> = {
   'web-esmodule': WEB,
-  wasm: { signatureOf: wasmSignatureOf, refusalsOf: refusedNames, compile: compileToWasm, platformBound: false }
+  wasm: {
+    name: 'wasm',
+    signatureOf: wasmSignatureOf,
+    refusalsOf: refusedNames,
+    compile: compileToWasm,
+    platformBound: false
+  }
 }
 
 const platformOf = (platform: string): PlatformCompiler =>
@@ -84,11 +97,12 @@ const analyze = (request: AnalysisRequest): AnalysisResult => {
   const unfit = [...assembly.diagnostics, ...unfitForCompiling(assembly)]
   if (!isUsable(unfit)) return { diagnostics: unfit }
 
+  const context = contextOf(request, platform.name)
   return {
     diagnostics: [
       ...unfit,
-      ...scanBody(request.body, request.shape, request.fetchOrigins),
-      ...reported(scanAssembled(assembly.source, request.shape, request.fetchOrigins), assembly.prologueLines),
+      ...scanBody(request.body, context),
+      ...reported(scanAssembled(assembly.source, context), assembly.prologueLines),
       ...platform.refusalsOf(assembly)
     ]
   }

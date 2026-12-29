@@ -197,6 +197,46 @@ each. All are published together. With one platform nobody is asked. With severa
 registers a component offers them, the first one checked, and the code editor adds and removes them.
 An agent names the target in `save_component_source`.
 
+## Names a component may use
+
+A component in TypeScript for `web-esmodule` uses its parameters, what it declares itself, and these
+names:
+
+| Group | Names |
+| :-- | :-- |
+| values | `undefined`, `NaN`, `Infinity` |
+| basics | `Object`, `Array`, `String`, `Number`, `Boolean`, `Symbol`, `BigInt`, `Math`, `JSON`, `Date`, `Intl`, `RegExp`, `Map`, `Set`, `WeakMap`, `WeakSet`, `Promise` |
+| errors | `Error`, `TypeError`, `RangeError` |
+| bytes | `ArrayBuffer`, `DataView`, `Int8Array`, `Uint8Array`, `Uint8ClampedArray`, `Int16Array`, `Uint16Array`, `Int32Array`, `Uint32Array`, `Float32Array`, `Float64Array`, `BigInt64Array`, `BigUint64Array` |
+| functions | `parseInt`, `parseFloat`, `isNaN`, `isFinite`, `encodeURI`, `decodeURI`, `encodeURIComponent`, `decodeURIComponent`, `structuredClone`, `atob`, `btoa` |
+| text, addresses | `URL`, `URLSearchParams`, `TextEncoder`, `TextDecoder` |
+| time | `setTimeout`, `clearTimeout`, `setInterval`, `clearInterval`, `requestAnimationFrame`, `cancelAnimationFrame`, `queueMicrotask`, `performance` |
+| page | `Node`, `Element`, `HTMLElement`, `SVGElement`, each name of the form `HTML…Element` or `SVG…Element`, `Event`, `CustomEvent`, `IntersectionObserver`, `ResizeObserver`, `matchMedia` |
+| drawing | `Path2D`, `ImageData` |
+| data | `FormData`, `Blob`, `AbortController` |
+| other | `console`, `crypto` |
+
+```ts
+return String(window.location.href)   // refused
+return String(self.location.href)     // refused
+return String(Math.max(size, 1))      // Math is on the list
+```
+
+Any other name is refused when the component is published, also a misspelled one. So are `eval` and
+`Function`, which make code from text, the names of the network such as `fetch` (use
+`bridge.fetch`), and a call of `require`. A name in a type is not counted.
+
+A component also may not:
+
+- read `constructor`, `__proto__`, `ownerDocument`, `defaultView`, or `Object.setPrototypeOf`;
+- change a parameter it was given, or a built-in such as `Array` or `Array.prototype.map`.
+
+Its own values it changes as it likes. A published component keeps running: the rules are asked when
+it is published the next time.
+
+For `wasm` there is no list. A module imports nothing, and its compiler refuses a name it does not
+know.
+
 ## How much work this is
 
 Adding a language is **not a shim**. An adapter emits that language's syntax for a component's

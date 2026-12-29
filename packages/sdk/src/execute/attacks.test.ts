@@ -17,7 +17,7 @@ import type { ReadableCompositionNode } from '../verify/compositionTree.js'
  *     | # | Attack                                              | Answered by            |
  *     | 4 | an unbounded loop                                   | SAST-08, then fuel     |
  *     | 5 | an unbounded allocation                             | the allocation guard   |
- *     | 10| the denylist bypassed by rebuilding a banned name    | nothing — see below    |
+ *     | 10| a refused member read under a name put together      | nothing — see below    |
  *
  * ## Both layers, in the order a real component meets them
  *
@@ -265,26 +265,23 @@ describe('attack 5 — a component allocating without bound', () => {
   })
 })
 
-describe('attack 10 — the denylist bypassed by rebuilding a banned name', () => {
+describe('attack 10 — a refused member read under a name put together', () => {
   /**
    * **The attack that is not answered, included because it is not answered.**
    *
-   * The safety ruleset is a denylist: it recognizes a name and refuses the line that uses it. Every
-   * denylist has the same boundary — it sees the names that are *written*, and a name assembled at
-   * run time is not written anywhere. What follows is that boundary, reached in two steps.
+   * A component may name only what is on a list (COMPONENTS.CODE-11), and may not read
+   * `constructor` (COMPONENTS.CODE-12). Both rules see what is written where it stands, and a name
+   * assembled at run time is not written anywhere. What follows is that boundary, in two steps.
    *
    * ## Why the runtime guards do not carry this one
    *
    * They bound what a component **spends** — fuel, stack depth, memory. Reaching the global object
-   * costs three property reads, so there is no budget for a guard to exhaust. The residue `SAST-03`
-   * declares is prototype writes it cannot see, not names it cannot see.
+   * costs three property reads, so there is no budget for a guard to exhaust.
    *
    * ## What closing it would take
    *
-   * Not a longer denylist: the next assembled spelling is `"cons" + "tructor"` and the one after it
-   * is a character array joined. It needs the opposite shape — an allowlist of what a component may
-   * name, refusing every computed member access whose key the analyzer cannot evaluate. That is a
-   * different ruleset, and it refuses a great deal of ordinary code with it.
+   * Refusing every computed member access, `list[key]` among them, and much ordinary code with it.
+   * Whoever needs that a component cannot reach the page writes it in Liquid (COMPONENTS.D-52).
    *
    * Recorded here as a **failing-shaped assertion that passes**: the test asserts the escape
    * succeeds, so whoever closes it is told by this file that they did.

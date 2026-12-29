@@ -1,7 +1,7 @@
 import type { CompilationRequest, Diagnostic } from '@genoacms/internal/languageAdapter'
 import type { Build } from '../compile.js'
 import type { Assembly } from '../emit.js'
-import { scanBody } from '../sast/scan.js'
+import { scanImports } from '../sast/scan.js'
 import { assembleSource } from './assembly.js'
 import type { SourceAssembly } from './assembly.js'
 import { compileInProcess } from './compiler.js'
@@ -84,7 +84,9 @@ const compiled = async (request: CompilationRequest): Promise<Build> => {
 }
 
 const compileToWasm = async (request: CompilationRequest, assembly: Assembly): Promise<Build> => {
-  const refused = [...scanBody(request.body, request.shape), ...refusedNames(assembly)]
+  const { body, shape, fetchOrigins } = request
+  const imports = scanImports(body, assembly, { shape, fetchOrigins, platform: 'wasm' })
+  const refused = [...imports, ...refusedNames(assembly)]
   if (refused.length > 0) return { diagnostics: refused }
   return await compiled(request)
 }

@@ -24,6 +24,9 @@ const lastPlaceOf = (body: string, text: string): Place => {
   return { line: before.length, column: before[before.length - 1].length + 1 }
 }
 
+const firstPlaceOf = (body: string, text: string): Place =>
+  lastPlaceOf(body.slice(0, body.indexOf(text) + text.length), text)
+
 const refusal = (rule: string, message: string, place: Place) =>
   ({ type: 'security-rule', rule, severity: 'fatal', message, ...place })
 
@@ -78,6 +81,7 @@ const ALLOWED = words(
   'Node Element HTMLElement SVGElement Event CustomEvent IntersectionObserver ResizeObserver matchMedia',
   'HTMLInputElement SVGPathElement HTMLUListElement SVGAElement',
   'Path2D ImageData',
+  'FormData Blob AbortController',
   'console crypto'
 )
 
@@ -86,7 +90,7 @@ const REFUSED = words(
   'customElements WebAssembly Reflect Proxy Audio arguments window document',
   'HTMLelement SVGelement HTMLFoo HTMLInputElementExtra HTML1Element',
   'HTMLaElement HTMLA1Element HTMLA_Element MyHTMLInputElement',
-  'heding globalThis global process localStorage navigator'
+  'component heding globalThis global process localStorage navigator'
 )
 
 const EVALUATORS = words('eval Function')
@@ -116,10 +120,12 @@ const PLACES = [
   { name: 'a computed key', body: 'return { [self]: 1 }' },
   { name: 'a static block', body: 'class A { static { String(self) } }\nreturn String(A)' },
   { name: 'a function below the return', body: 'return later()\nfunction later () { return String(self) }' },
+  { name: 'a default before a variable of the body', body: 'const f = (a = self) => { var self = 1; return self }\nreturn String(f)' },
   { name: 'written with an escape', body: 'return String(\\u0073elf)', written: '\\u0073elf' }
 ]
 
 const NO_USES = [
+  { name: 'a link in a comment', body: '/** {@link self} */\nconst a = 1\nreturn String(a)' },
   { name: 'an annotation', body: 'const a: self = 1\nreturn String(a)' },
   { name: 'a type argument', body: 'const a = new Set<self>()\nreturn String(a)' },
   { name: 'implements', body: 'class A implements self {}\nreturn String(A)' },
@@ -176,6 +182,7 @@ const OWN_OUTSIDE_SCOPE = [
   { name: 'let', body: '{ let self = 1 }\nreturn String(self)' },
   { name: 'var', body: 'function holds () { var self = 1; return self }\nreturn String(self)' },
   { name: 'a function', body: 'function holds () { function self () {} return self }\nreturn String(self)' },
+  { name: 'a function in a block', body: '{ function self () {} }\nreturn String(self)' },
   { name: 'a class', body: '{ class self {} }\nreturn String(self)' },
   { name: 'an enum', body: '{ enum self { a } }\nreturn String(self)' },
   { name: 'a parameter', body: 'const same = (self: string) => self\nreturn String(self)' },
@@ -235,7 +242,7 @@ describe('the names a component may use', () => {
     expect(await analyzed(mentioning(name))).toEqual([])
   })
 
-  it.fails.each(named(REFUSED))('COMPONENTS.CODE-11: any other name is refused: $name', async ({ name }) => {
+  it.each(named(REFUSED))('COMPONENTS.CODE-11: any other name is refused: $name', async ({ name }) => {
     expect(await analyzed(mentioning(name))).toEqual([notAllowed(name, mentionPlace(name))])
   })
 
@@ -243,36 +250,36 @@ describe('the names a component may use', () => {
     expect(byRule(await analyzed(body))).toEqual(expected)
   })
 
-  it('COMPONENTS.CODE-11: compiling refuses a call of require too', async () => {
+  it.each(['web-esmodule', 'wasm'] as const)('COMPONENTS.CODE-11: compiling refuses a call of require too: %s', async platform => {
     const built = await adapter.compileBundle({
-      body: REQUIRE_CALL, shape: HEADING, platform: 'web-esmodule', fetchOrigins: [], ceilings: CEILINGS
+      body: REQUIRE_CALL, shape: HEADING, platform, fetchOrigins: [], ceilings: CEILINGS
     })
 
     expect(built.executableCode).toBeUndefined()
     expect(byRule(built.diagnostics)).toEqual(loads('"os"', lastPlaceOf(REQUIRE_CALL, 'require')))
   })
 
-  it.fails.each(REQUIRE_MENTIONED)('COMPONENTS.CODE-11: the names other rules answer for: $name', async ({ body, expected }) => {
+  it.each(REQUIRE_MENTIONED)('COMPONENTS.CODE-11: the names other rules answer for: $name', async ({ body, expected }) => {
     expect(byRule(await analyzed(body))).toEqual(expected)
   })
 })
 
 describe('what a use of a name is', () => {
-  it.fails.each(PLACES)('COMPONENTS.CODE-11: a use is found wherever it stands: $name', async ({ body, written = 'self' }) => {
-    expect(await analyzed(body)).toEqual([notAllowed('self', lastPlaceOf(body, written))])
+  it.each(PLACES)('COMPONENTS.CODE-11: a use is found wherever it stands: $name', async ({ body, written = 'self' }) => {
+    expect(await analyzed(body)).toEqual([notAllowed('self', firstPlaceOf(body, written))])
   })
 
   it.each(NO_USES)('COMPONENTS.CODE-11: what is no use is left alone: $name', async ({ body }) => {
     expect(await analyzed(body)).toEqual([])
   })
 
-  it.fails.each(LEAVING_NOTHING)('COMPONENTS.CODE-11: a declaration that leaves nothing declares nothing: $name', async ({ declaration }) => {
+  it.each(LEAVING_NOTHING)('COMPONENTS.CODE-11: a declaration that leaves nothing declares nothing: $name', async ({ declaration }) => {
     const body = `${declaration}\nreturn String(self)`
 
     expect(await analyzed(body)).toEqual([notAllowed('self', lastPlaceOf(body, 'self'))])
   })
 
-  it.fails.each(HIDDEN_FROM_OTHER_RULES)('COMPONENTS.CODE-11: no rule is misled by it: $name', async ({ body, at, platform, refused }) => {
+  it.each(HIDDEN_FROM_OTHER_RULES)('COMPONENTS.CODE-11: no rule is misled by it: $name', async ({ body, at, platform, refused }) => {
     expect(await analyzed(body, HEADING, platform)).toEqual([refused(at, lastPlaceOf(body, at))])
   })
 
@@ -280,7 +287,7 @@ describe('what a use of a name is', () => {
     expect(await analyzed(body)).toEqual([])
   })
 
-  it.fails.each(OWN_OUTSIDE_SCOPE)('COMPONENTS.CODE-11: what the body declares is its own: $name, outside it', async ({ body }) => {
+  it.each(OWN_OUTSIDE_SCOPE)('COMPONENTS.CODE-11: what the body declares is its own: $name, outside it', async ({ body }) => {
     expect(await analyzed(body)).toEqual([notAllowed('self', lastPlaceOf(body, 'self'))])
   })
 
@@ -288,11 +295,11 @@ describe('what a use of a name is', () => {
     expect(await analyzed(PARAMETERS_USED, OF_EACH_TYPE)).toEqual([])
   })
 
-  it.fails('COMPONENTS.CODE-11: the parameters need no entry', async () => {
+  it('COMPONENTS.CODE-11: the parameters need no entry', async () => {
     expect(await analyzed('return require("os")', OF_EACH_TYPE)).toEqual([])
   })
 
-  it.fails('COMPONENTS.CODE-11: compiling accepts a parameter named require', async () => {
+  it('COMPONENTS.CODE-11: compiling accepts a parameter named require', async () => {
     const built = await adapter.compileBundle({
       body: 'return require("os")', shape: OF_EACH_TYPE, platform: 'web-esmodule', fetchOrigins: [], ceilings: CEILINGS
     })
@@ -301,7 +308,7 @@ describe('what a use of a name is', () => {
     expect(built.executableCode).toEqual(expect.any(String))
   })
 
-  it.fails('COMPONENTS.CODE-11: each use is reported', async () => {
+  it('COMPONENTS.CODE-11: each use is reported', async () => {
     const body = 'const a = self\nreturn String(self)'
 
     expect(byLine(await analyzed(body))).toEqual([
@@ -324,7 +331,7 @@ describe('the list and what it is for', () => {
     expect(await analyzed(body, HEADING, 'wasm')).toEqual(expected)
   })
 
-  it.fails('COMPONENTS.CODE-11: a request without a platform', async () => {
+  it('COMPONENTS.CODE-11: a request without a platform', async () => {
     const body = mentioning('self')
 
     const diagnostics = await diagnosticsOf({ body, shape: HEADING, fetchOrigins: [] })

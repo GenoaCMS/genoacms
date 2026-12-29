@@ -76,7 +76,7 @@ describeRule('SAST-02', {
 
 // COMPONENTS.CODE-12
 describe('SAST-02 what leads from a node to the page', () => {
-  it.fails.each([
+  it.each([
     ['a node it built', 'const node = dom.element("div"); return String(node.ownerDocument)'],
     ['the window of a node it built', 'const node = dom.element("div"); return String(node.ownerDocument.defaultView)'],
     ['a node of its slot', { body: 'return String(children[0].ownerDocument)', shape: shapeOf([['children', 'components']]) }]

@@ -1,5 +1,6 @@
 import type { SastRuleId } from '@genoacms/internal/sast'
-import { EVALUATORS, DEFERRED, BANNED_GLOBALS, PROTOTYPE_MUTATORS } from './rules/dynamicExecution.js'
+import { ALLOWED_NAMES } from './names.js'
+import { EVALUATORS, DEFERRED, BANNED_GLOBALS } from './rules/dynamicExecution.js'
 import { NETWORK } from './rules/moduleIsolation.js'
 import { SIZED } from './rules/resourceUse.js'
 
@@ -18,10 +19,11 @@ const listed = (names: readonly string[]): string => names.join(', ')
 
 const SAST_BINDING: Readonly<Record<SastRuleId, string>> = Object.freeze({
   'SAST-01': `Any reference to ${listed(EVALUATORS)}, and ${listed(DEFERRED)} called with a string.`,
-  'SAST-02': `Any reference to ${listed(BANNED_GLOBALS)}, and document.cookie.`,
-  'SAST-03': `Any __proto__ or .constructor access, Object.setPrototypeOf, and ` +
-    `Object.${listed(PROTOTYPE_MUTATORS.filter(name => name !== 'setPrototypeOf'))} on a prototype ` +
-    'or on Object.',
+  'SAST-02': `For web-esmodule, any name the component does not declare, other than ${listed([...ALLOWED_NAMES])}, ` +
+    `HTML…Element and SVG…Element. For wasm, any reference to ${listed(BANNED_GLOBALS)}. And reading ` +
+    'ownerDocument or defaultView.',
+  'SAST-03': 'Reading __proto__, constructor or Object.setPrototypeOf, and changing a name a component may ' +
+    'use or a member of it, or giving one to Object.assign, Object.defineProperty or Object.defineProperties.',
   'SAST-04': 'Any import or re-export declaration, import(), or require(). Type-only imports are ' +
     'erased before compilation and are allowed.',
   'SAST-05': `Any reference to ${listed(NETWORK)}, and a data bridge request whose literal target ` +
@@ -34,7 +36,8 @@ const SAST_BINDING: Readonly<Record<SastRuleId, string>> = Object.freeze({
   'SAST-09': 'A function declaration that calls itself and contains no if, switch or conditional ' +
     'expression. Mutual recursion and recursive arrow functions are left to the depth guard.',
   'SAST-10': `${listed(SIZED)} constructed with a size that is not a numeric literal.`,
-  'SAST-11': 'An assignment to a member of a parameter, or a mutating array method called on one.'
+  'SAST-11': 'A change to a member of a parameter of the signature, a mutating array method called on one, or ' +
+    'one given to Object.assign, Object.defineProperty or Object.defineProperties.'
 })
 
 export { SAST_BINDING }

@@ -484,18 +484,20 @@ The one exception is a trip in the composition's **root**, which leaves no compo
 
 ### What this does not protect you from
 
-The bounds above are about **resource exhaustion**, and the analysis that runs at commit time is a
-denylist of dangerous names. A denylist sees the names an author *writes*. An author who assembles a
-banned name at run time — building the string `"constructor"` from two halves, for instance — is
-outside what it can see, and the runtime guards do not carry that case: they bound what a component
-spends, and a few property reads spend nothing.
+The bounds above are about **resource exhaustion**. What a component can reach is checked when it
+is published. In TypeScript for the web, a component may use only
+[names from a list](/guide/language-adapters/#Names-a-component-may-use). It may not read
+`constructor`, change what it was given, or change a built-in such as `Array.prototype`.
 
-So the accurate statement is that GenoaCMS makes a component's *cost* bounded and its *reach* narrow
-by default, against an author who is careless or whose account was taken for casual mischief. It is
-not a sandbox, and it does not claim to stop a determined author who is deliberately attacking the
-consumers of the instance that publishes them. Who may commit code is an authorization question, and
-the answer to it is in [authorization](/guide/authorization/); every publication is attributed and
-signed, so a component that did something is traceable to who released it.
+The check sees only what is written. A member name put together while the component runs, such as
+`"constr" + "uctor"`, is not seen. The runtime guards do not stop it either: they bound what a
+component spends, and a few property reads spend nothing.
+
+So this is not a sandbox. It stops mistakes and direct use, not an author who sets out to attack the
+sites that show the component. If a component must not be able to reach the page, write it in
+[Liquid](/guide/liquid/). Who may publish a component is an authorization question, answered in
+[authorization](/guide/authorization/). Every publication is attributed and signed, so a component
+that did something can be traced to who released it.
 
 :::caution[Treat a dynamic component as code you are running]
 Because that is what it is. If your application handles data a component must never see, keep it out
