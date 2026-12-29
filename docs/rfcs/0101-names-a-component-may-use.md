@@ -113,6 +113,8 @@ A published component keeps running. The list is asked when a component is publi
 | a label, and the name after `break` or `continue` | no |
 
 - A declaration counts only when it leaves something in the build. `declare`, a function without a body, an `interface`, a `type` and an `import type` leave nothing. `resolvesLocally` checks this, so every rule that uses it gains the same.
+- A name is compared and reported as it reads, so `\u0073elf` is `self`.
+- The other rules find a name the same way, on both platforms: `{ eval }` and `declare const eval` do not hide it.
 - The parameters of the signature are declarations, so `dom`, `bridge` and `passthrough` need no entry in the list.
 
 **Which rule answers.** `SAST-01` keeps `eval` and `Function`, `SAST-05` the names of the network, `SAST-04` and `SAST-06` the name `require`. `SAST-02` answers for the rest.
@@ -121,16 +123,19 @@ A published component keeps running. The list is asked when a component is publi
 - So `scanAssembled` gets the platform, and each rule gets it in one context object beside the shape and the origins.
 - The platform is the resolved one: `index.ts` takes a request without a platform for `web-esmodule`, and the rule must do the same.
 - A call of `require` is looked for in the assembled source, no longer in the bare body. So an attribute may be named `require`. `import`, `export` and `import()` stay with the bare body.
+- `compileBundle` for the web refuses a call of `require` as before, so it asks for that in the assembled source too.
 - `require` that is only mentioned is a name like any other, `SAST-02`.
 - `wasm` keeps today's names and today's message.
 - The parameters the adapter adds for itself stay declared: `__genoaNet` is emptied before the body runs, and a name of the guards that the body takes gets a suffix.
-- `arguments` keeps its refusal with the new message.
+- `arguments` stays refused: for the web with the new message, for `wasm` with today's.
 - The check of `document.cookie` goes: `document` is refused already.
 
 **Reading a member.** `readsOf(sourceFile, name)` in `sast/nodes.ts` finds each of these. A constructor of a class is a declaration, not a read, and a type reads nothing.
 
 - `a.b`, `a['b']`, `` a[`b`] ``, and each with `?.`
 - `{ b }`, `{ b: c }`, `{ 'b': c }`, `{ ['b']: c }` and `` { [`b`]: c } ``, in the pattern of a declaration, a parameter, a `catch`, a `for` or an assignment
+
+A read is reported where the access starts, `a` in `a.b`, or where the element of the pattern starts. A default of a parameter is what its pattern reads: `({ setPrototypeOf } = Object) => …`.
 
 `SAST-03` uses it for `constructor` and `__proto__`, and for `setPrototypeOf` when it is read of the `Object` nothing declares. `SAST-02` uses it for `ownerDocument` and `defaultView`.
 
@@ -142,7 +147,9 @@ A published component keeps running. The list is asked when a component is publi
 - the object a method that changes an array is called on, `a.push()` and `a['push']()`. This one counts for `SAST-11` alone
 - the first argument of `Object.assign`, `Object.defineProperty` and `Object.defineProperties`, when nothing declares `Object`. Here the name itself counts too, as in `Object.assign(Math, …)`
 
-`SAST-11` takes those that start at a parameter of the entry function, `SAST-03` those that start at an allowed name nothing declares. Parentheses, `as`, `<T>a`, `satisfies` and `!` are looked through, everywhere in the chain.
+`SAST-11` takes those that start at a parameter of the entry function, `SAST-03` those that start at an allowed name nothing declares. Parentheses, `as`, `<T>a`, `satisfies` and `!` are looked through, everywhere in the chain, and around
+the method that is called: `(a.push as any)(1)`. The functions of `Object` are found as `Object.assign`, `Object['assign']`,
+`` Object[`assign`] ``, each with `?.`, and with `Object` looked through the same way, also for `setPrototypeOf`. One taken from a pattern is not followed. `a.push.call(a, 1)` is not followed.
 
 **The binding.** `sast/binding.ts` says the new intent for each rule, and spells the list from `names.ts`. The evidence corpus gets the new cases, and the entry `ownerDocument-of-a-node-it-holds` is refused now.
 
@@ -177,10 +184,13 @@ All through `analyze` of the adapter, for `web-esmodule` unless a row says other
 | `COMPONENTS.CODE-11: each name of the list can be used: $name` | Every name of the statement, written out in the test, and `HTMLInputElement`, `SVGPathElement` | A body returns `String(<name>)` | No diagnostic at all |
 | `COMPONENTS.CODE-11: any other name is refused: $name` | The names below, and a misspelled one | The same | `SAST-02`, `fatal`, the exact message, line and column |
 | `COMPONENTS.CODE-11: the names other rules answer for: $name` | Each name of the first two rows, `require` called with a text, and only mentioned | The same | Only the rules of the row, with the exact message. `SAST-02` for the mention |
+| `COMPONENTS.CODE-11: no rule is misled by it: $name` | `eval` and `fetch`, and `window` for `wasm`, each declared with `declare` and in the short form | `analyze` | The rule of the name |
+| `COMPONENTS.CODE-11: compiling accepts a parameter named require` | An attribute `require`, called | `compileBundle` for the web | A build, no diagnostic |
 | `COMPONENTS.CODE-11: a use is found wherever it stands: $name` | The places below, each with `self` | `analyze` | One `SAST-02` at the place |
 | `COMPONENTS.CODE-11: what is no use is left alone: $name` | Each uncounted row of the table above, with the name `self`, also `extends Array<self>`, and `new.target` | `analyze` | No diagnostic |
 | `COMPONENTS.CODE-11: a declaration that leaves nothing declares nothing: $name` | `declare const`, `declare function`, `declare class`, `declare enum`, a function without a body, an `interface`, a `type`, each of the name `self` and then used | `analyze` | One `SAST-02`, at the use |
 | `COMPONENTS.CODE-11: what the body declares is its own: $name` | `const`, `let`, `var`, a function, a class, an enum, a parameter, a `catch` variable, a loop variable, a name from a pattern, each `self` | It is used in its scope, and in another test outside it | No diagnostic, then `SAST-02` |
+| `COMPONENTS.CODE-11: compiling refuses a call of require too` | `require("os")` | `compileBundle` for the web | `SAST-04` and `SAST-06`, and no build |
 | `COMPONENTS.CODE-11: the parameters need no entry` | An attribute of each type, one named `require` and called, `dom`, `bridge`, `passthrough` | Each is used | No diagnostic |
 | `COMPONENTS.CODE-11: each use is reported` | `self` twice on two lines | `analyze` | Two diagnostics, two lines |
 | `COMPONENTS.CODE-11: the demo components can be published: $name` | The four bodies of the demo site with their attributes | `analyze` | No fatal diagnostic |
@@ -191,13 +201,16 @@ The places: `{ self }`, `extends self`, `extends self.Foo`, a default in a patte
 and a function below the `return`.
 
 The refused names: `self`, `top`, `parent`, `frames`, `opener`, `location`, `history`, `sessionStorage`, `indexedDB`, `caches`, `cookieStore`, `postMessage`, `open`, `alert`,
-`customElements`, `WebAssembly`, `Reflect`, `Proxy`, `Audio`, `arguments`, `window`, `document`, `HTMLelement`, `SVGelement`, `HTMLFoo`, `HTMLInputElementExtra`, `HTML1Element`.
+`customElements`, `WebAssembly`, `Reflect`, `Proxy`, `Audio`, `arguments`, `window`, `document`, `HTMLelement`, `SVGelement`, `HTMLFoo`, `HTMLInputElementExtra`, `HTML1Element`,
+`HTMLaElement`, `HTMLA1Element`, `HTMLA_Element`, `MyHTMLInputElement`.
 
 ### `packages/language-adapter-ts/src/sast/reach.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
 | `COMPONENTS.CODE-12: a member that leads out cannot be read: $name` | Each of the four members, and `setPrototypeOf` of `Object`, read in each way the implementation lists | `analyze` | Its rule, `fatal`, at the place |
+| `COMPONENTS.CODE-12: a call is reported once: $name` | `Object.setPrototypeOf({}, null)`, and `Object.defineProperty` of a prototype | `analyze` | One `SAST-03` |
+| `COMPONENTS.CODE-12: a declaration that leaves nothing hides no Object` | `declare const Object`, then `Object.assign(Math, {})` | `analyze` | `SAST-03` |
 | `COMPONENTS.CODE-12: what only looks like it: $name` | A class with a `constructor`, the text `'constructor'`, a variable named `ownerDocument`, an object written with such a member, a type with one, `setPrototypeOf` of a value of its own | `analyze` | No diagnostic |
 | `COMPONENTS.CODE-12: what was given cannot be changed: $name` | A member of `passthrough` and of a slot, in each way the implementation lists, also behind each thing that is looked through | `analyze` | `SAST-11` |
 | `COMPONENTS.CODE-12: what every script shares cannot be changed: $name` | `Array.prototype.map`, `Math.random` and `HTMLDivElement.prototype.remove` changed in the same ways, and `Math` given to the three functions of `Object` | `analyze` | `SAST-03` |
