@@ -26,7 +26,7 @@ flowchart LR
 
 | # | Finding | State |
 | :-- | :-- | :-- |
-| F-24 | **A node a dynamic component keeps reaches the page once it is placed.** The SDK's DOM facade builds a component's nodes in a document with no window, so while the component renders they lead nowhere. Placing the finished tree adopts the nodes into the page's document. A component that keeps a reference past its render, in an event listener or a callback, then reaches every element of the page through `parentElement` and restyles it, and reaches `window` through `ownerDocument.defaultView`: the route that refusing the name `document` closed, open again through a property nothing refuses. No statement specifies the facade or the placement, so none is contradicted. Found 2026-11-17 by adopting a node built in `createHTMLDocument('')` into a jsdom page and reading both properties. | open |
+| F-24 | **A node a dynamic component keeps reaches the page once it is placed.** The SDK's DOM facade builds a component's nodes in a document with no window, so while the component renders they lead nowhere. Placing the finished tree adopts the nodes into the page's document. A component that keeps a reference past its render, in an event listener or a callback, then reaches every element of the page through `parentElement` and restyles it. The way on to `window`, `ownerDocument.defaultView`, is refused when a component is published since RFC-0101, unless the name is put together at run time (COMPONENTS.D-52). No statement specifies the facade or the placement, so none is contradicted. Found 2026-11-17 by adopting a node built in `createHTMLDocument('')` into a jsdom page and reading both properties. | open |
 
 ## Specification
 

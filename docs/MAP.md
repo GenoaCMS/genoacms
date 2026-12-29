@@ -572,8 +572,8 @@ flowchart LR
 | COMPONENTS.CODE-8 · Components from before targets | unit | — | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.CODE-9 · A body stays inside its function | unit | — | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.CODE-10 · What the limits count | unit | — | [architecture/components/publication.md](architecture/components/publication.md) |
-| COMPONENTS.CODE-11 · Names a component for the web may use (new) | unit | — | [architecture/components/publication.md](architecture/components/publication.md) |
-| COMPONENTS.CODE-12 · What a component may not reach or change (new) | unit | — | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.CODE-11 · Names a component for the web may use | unit | — | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.CODE-12 · What a component may not reach or change | unit | — | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.COMPOSITION-1 · A composition entry | unit | — | [architecture/components/compositions.md](architecture/components/compositions.md) |
 | COMPONENTS.COMPOSITION-2 · Creating a composition | unit, e2e | COMPONENTS.J-5a | [architecture/components/compositions.md](architecture/components/compositions.md) |
 | COMPONENTS.COMPOSITION-3 · Opening a composition | unit, e2e | COMPONENTS.J-5a, COMPONENTS.J-5b, COMPONENTS.J-5e, COMPONENTS.J-9a | [architecture/components/compositions.md](architecture/components/compositions.md) |

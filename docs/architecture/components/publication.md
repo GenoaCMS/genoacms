@@ -2,7 +2,7 @@
 type: architecture
 title: Component code and publication
 codes: [CODE, HISTORY, PUBLICATION]
-verified: a26a8985
+verified: 0a93c15a
 ---
 
 # Component code and publication
@@ -31,7 +31,6 @@ flowchart LR
 | F-21 | **A save may hand back a version it did not write (HISTORY-2).** Saving a body or a header writes conditionally on the version the editor holds, then reads the stored version in a second call, because the storage contract's `uploadObject` returns nothing (`contracts/storage.md`). A save by someone else that lands between the two is the version the editor receives, so the editor's next save overwrites that other save without a conflict. Found 2026-11-02 while making the save's reads parallel. Fixing it needs `uploadObject` to return the version it wrote. | open |
 | F-23 | **The allocation guard charges only two shapes, so a component can allocate without bound inside its ceilings (PUBLICATION-3).** The TypeScript adapter charges the length passed to `Array`, a typed array or `ArrayBuffer`, and the right side of a `+=` inside a loop. A size passed to a standard-library call is not charged: `'x'.repeat(n)` and `Array.from({ length: n })` allocate `n` with nothing spent. A string doubled by `s = s + s` in a loop is not charged either, and spends one unit of fuel per iteration, so doubling `'ab'` 40 times asks for 2^41 characters with 40 fuel spent. No statement specifies the guards, so none is contradicted; PUBLICATION-3 says only that the ceilings are compiled in. Found 2026-11-13 by running `injectGuards` on these shapes. | open |
 | F-55 | **A body for the web with a certain regular expression cannot be published, and the author does not see why.** Breaks CONTRACT.LANGUAGE-1, by which an adapter answers with a diagnostic and does not throw. With the flag `v` a class can stand in a class, as in `/[[/]a]/v`. TypeScript 5.9 reads the text up to the first slash after the inner class, so the adapter's own code does not fit in, and it throws instead of answering. Nothing uncounted runs. Older than RFC-0098. Found 2026-12-27 by its review. | open |
-| F-56 | **Code of a component for the web can still reach the page around it, and run without any limit.** Breaks the purpose of the security rules (`SAST-01`, `SAST-02`, `SAST-05`), which no document lists yet. They refuse names one by one, such as `window` and `eval`, and miss others for the same things: `self`, `top`, `parent`, `frames`, `cookieStore`, `sessionStorage`, `location`. So `self['ev' + 'al']('…')` is published and runs. `WebAssembly` is missing too: a loop in its bytes spends nothing. It takes the permission to write components. Older than RFC-0098. Found 2026-12-27 by its second independent check. The author decided the same day: a list of the names a component may use replaces the lists of refused ones, in an RFC of its own after RFC-0100. | open |
 
 ## Specification
 
@@ -247,9 +246,8 @@ Any other name is refused with a `fatal` diagnostic where it stands, once for ea
 In a message the name stands between backticks. A name in a type is not counted, since nothing of a type runs. A declaration that leaves nothing in the build,
 such as `declare const self: any` or a function without a body, declares nothing. In `HTML…Element` the middle is ASCII letters, the first of them a capital.
 
-- Test: none yet
+- Test: `packages/language-adapter-ts/src/sast/names.test.ts`
 - Level: unit
-- State: new (RFC-0101)
 
 #### COMPONENTS.CODE-12 · What a component may not reach or change
 
@@ -270,9 +268,8 @@ through a pattern or the head of a `for`, by `++` and `--`, and by `delete`. Com
 These rules see what is written where it stands, and follow no value (D-52). So `a['constr' + 'uctor']` is not refused, though it reaches the page. Nor is a change to a parameter through another variable,
 or to what `Object.getPrototypeOf` answers.
 
-- Test: none yet
+- Test: `packages/language-adapter-ts/src/sast/reach.test.ts`, `packages/language-adapter-ts/src/sast/rules/dynamicExecution.test.ts`
 - Level: unit
-- State: new (RFC-0101)
 
 ### History
 

@@ -2,8 +2,8 @@
 type: rfc
 number: 101
 title: Names a component may use
-status: draft
-commits: []
+status: auditing
+commits: [5e6121de, 0a93c15a]
 audit: []
 depends: [98]
 architecture: [architecture/components/publication.md, architecture/components/catalog.md, architecture/wasm.md]
