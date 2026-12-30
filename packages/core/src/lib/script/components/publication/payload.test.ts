@@ -42,6 +42,8 @@ const CEILINGS = { maxFuel: 1_000_000, maxDepth: 100, maxAllocation: 10_000_000 
 const bundle = (over: Partial<PublishedExecutable> = {}): PublishedExecutable => ({
   platform: 'web-esmodule',
   executableCode: 'export default function component () { return 1 }',
+  encoding: 'text',
+  platformBound: true,
   compiledAt: 1_700_000_001_000,
   ceilings: CEILINGS,
   ...over
@@ -75,7 +77,7 @@ describe('building a publication', () => {
 
   it('COMPONENTS.PUBLICATION-4: carries the bundles as a list', () => {
     // A list rather than one bundle, so a second target is an extra element rather than a second
-    // signed format — and so a page never has to pin a platform.
+    // signed format — and so a composition never has to pin a platform.
     const publication = build({}, [bundle()])
 
     expect(publication.executables).toHaveLength(1)
@@ -127,6 +129,19 @@ describe('a dynamic component', () => {
     // picked would be signed, so nothing downstream could report the ambiguity.
     expect(() => build({}, [bundle(), bundle({ executableCode: 'export default () => 2' })]))
       .toThrow(/one bundle per platform/)
+  })
+})
+
+describe('an executable\'s encoding and flag', () => {
+  it.each([
+    { name: 'another encoding', members: { encoding: 'hex', platformBound: true } },
+    { name: 'none', members: { platformBound: true } },
+    { name: 'no flag', members: { encoding: 'text' } },
+    { name: 'a text for it', members: { encoding: 'text', platformBound: 'true' } }
+  ])('COMPONENTS.PUBLICATION-4: an executable needs a known encoding and a flag: $name', ({ members }) => {
+    const { encoding: _encoding, platformBound: _platformBound, ...without } = bundle() as unknown as Record<string, unknown>
+
+    expect(() => build({}, [{ ...without, ...members } as unknown as ReturnType<typeof bundle>])).toThrow(PublicationPayloadError)
   })
 })
 

@@ -26,8 +26,8 @@ describe('coverage', () => {
     }
   })
 
-  it('groups pages and components under content, matching the domain vocabulary', () => {
-    expect(permissionsIn('content').some(p => p.startsWith('pages:'))).toBe(true)
+  it('groups compositions and components under content, matching the domain vocabulary', () => {
+    expect(permissionsIn('content').some(p => p.startsWith('compositions:'))).toBe(true)
     expect(permissionsIn('content').some(p => p.startsWith('components:'))).toBe(true)
   })
 })
@@ -48,11 +48,11 @@ describe('categoryOf', () => {
 })
 
 describe('option groups', () => {
-  it('splits content into pages and components, and no further', () => {
+  it('splits content into compositions and components, and no further', () => {
     // Components are not subdivided by kind: prebuilt and dynamic ones are described and governed
     // identically, so a group per kind would offer a distinction the permissions do not make.
     const labels = optionGroups('content').map(group => group.label)
-    expect(labels).toEqual(['Pages', 'Components'])
+    expect(labels).toEqual(['Compositions', 'Components'])
   })
 
   it('covers every permission of the category it groups', () => {

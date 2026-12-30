@@ -1,0 +1,18 @@
+{
+  "name": "@genoacms/demo-c",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A small Pac-Man in C that takes its figures from GenoaCMS",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@genoacms/language-adapter-ts": "workspace:^",
+    "@genoacms/sdk": "workspace:*",
+    "@types/node": "^22.17.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

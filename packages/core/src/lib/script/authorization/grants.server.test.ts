@@ -25,7 +25,7 @@ const ROLES_PATH = '.genoacms/security/roles.json'
 const USERS_PATH = '.genoacms/security/users.json'
 const STORED = 'array:stored-1'
 const DECLARED = 'array:declared-1'
-const READER: Role = { name: 'Reader', grants: [{ permission: 'pages:read', resource: '*' }] }
+const READER: Role = { name: 'Reader', grants: [{ permission: 'compositions:read', resource: '*' }] }
 
 const signed = (type: 'genoacms.roles.v1' | 'genoacms.users.v1', payload: object): string =>
   JSON.stringify(sign(type, payload as JsonValue, signingKey))

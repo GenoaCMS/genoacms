@@ -88,8 +88,8 @@ beforeEach(async () => {
   hooks.afterRead = undefined
   const { writeRolesManifest, writeUsersManifest } = await manifests()
   await writeRolesManifest([
-    { name: 'Editor', grants: [{ permission: 'pages:content_edit', resource: '*' }] },
-    { name: 'Publisher', grants: [{ permission: 'pages:publish', resource: '*' }] }
+    { name: 'Editor', grants: [{ permission: 'compositions:content_edit', resource: '*' }] },
+    { name: 'Publisher', grants: [{ permission: 'compositions:publish', resource: '*' }] }
   ])
   await writeUsersManifest([{ subject: 'array:s-1', email: 's-1@example.com', roles: ['Editor'] }])
 })
@@ -181,7 +181,7 @@ describe('accounts and agents', () => {
       .toEqual({ ok: false, reason: 'user/agent-subject' })
 
     expect(memory.json(USERS_PATH)).toEqual(before)
-    expect(await permissionsOf('agent:writer')).toContain('pages:content_edit')
+    expect(await permissionsOf('agent:writer')).toContain('compositions:content_edit')
   })
 
   it('ACCESS.CHECK-3, ACCESS.F-15: a holder of both cannot give an agent roles through an account', async () => {
@@ -243,28 +243,28 @@ describe('this instance honors a change at once', () => {
     const { updateUserRole, assignUserAccountRoles } = await configuration()
     hooks.grantCacheSeconds = 300
     ;(await grantsServer()).forgetAllSubjects()
-    expect(await grants('array:s-1')).toEqual(['pages:content_edit'])
+    expect(await grants('array:s-1')).toEqual(['compositions:content_edit'])
 
-    await updateUserRole(bothAdmin, { name: 'Editor', grants: [{ permission: 'pages:read', resource: '*' }] })
-    expect(await grants('array:s-1')).toEqual(['pages:read'])
+    await updateUserRole(bothAdmin, { name: 'Editor', grants: [{ permission: 'compositions:read', resource: '*' }] })
+    expect(await grants('array:s-1')).toEqual(['compositions:read'])
 
     await assignUserAccountRoles(bothAdmin, 'array:s-1', ['Publisher'])
-    expect(await grants('array:s-1')).toEqual(['pages:publish'])
+    expect(await grants('array:s-1')).toEqual(['compositions:publish'])
   })
 
   it('ACCESS.RESOLUTION-4: getAuthContext honors cachedAccessPolicy().grantCacheSeconds (caches when positive, re-resolves when 0)', async () => {
     const { writeUsersManifest } = await manifests()
     hooks.grantCacheSeconds = 300
     ;(await grantsServer()).forgetAllSubjects()
-    expect(await grants('array:s-1')).toEqual(['pages:content_edit'])
+    expect(await grants('array:s-1')).toEqual(['compositions:content_edit'])
 
     // Mutate storage directly (simulating another instance) — cached value is returned while window > 0.
     await writeUsersManifest([{ subject: 'array:s-1', email: 's-1@example.com', roles: ['Publisher'] }], memory.versionOf(USERS_PATH))
-    expect(await grants('array:s-1')).toEqual(['pages:content_edit'])
+    expect(await grants('array:s-1')).toEqual(['compositions:content_edit'])
 
     // Dropping the policy window to 0 re-resolves immediately on the next read.
     hooks.grantCacheSeconds = 0
-    expect(await grants('array:s-1')).toEqual(['pages:publish'])
+    expect(await grants('array:s-1')).toEqual(['compositions:publish'])
   })
 
   it('ACCESS.CHANGE-2: deleting a role held only by a stored agent is refused with role/in-use', async () => {

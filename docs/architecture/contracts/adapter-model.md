@@ -2,7 +2,7 @@
 type: architecture
 title: The adapter model
 codes: [ADAPTER]
-verified: ab0f3821
+verified: 7584051c
 ---
 
 # The adapter model
@@ -67,6 +67,7 @@ interface AdapterDescriptor<Kind extends string, O extends object> {
 
 interface LanguageDescriptor<O extends object> extends AdapterDescriptor<'language', O> {
   readonly language: string           // the language it is for, non-empty; its runtime's instance has the same
+  readonly platforms: readonly string[]   // what it compiles for, at least one; the first is offered first
 }
 
 interface AdapterContext {
@@ -81,7 +82,7 @@ interface AdapterRuntime<O extends object, Instance> {   // the runtime module's
 ```
 
 A `secretOptions` key that is not an option name is a type error, and so is a language descriptor without
-`language`.
+`language` or `platforms`.
 
 - Test: `packages/contracts/src/adapter.test-d.ts`, `packages/language-adapter-ts/src/descriptor.test.ts`
 - Level: unit

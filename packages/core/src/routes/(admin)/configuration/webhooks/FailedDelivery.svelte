@@ -13,7 +13,7 @@
 <Card class="space-y-3">
   {#if delivery.ok}
     {@const record = delivery.record}
-    <h3 class="text-lg">{record.event.page}</h3>
+    <h3 class="text-lg">{record.event.composition}</h3>
     <p class="text-sm opacity-70">
       {record.event.event}, delivery <code>{record.deliveryId}</code>,
       <time datetime={record.createdAt}>{new Date(record.createdAt).toLocaleString()}</time>

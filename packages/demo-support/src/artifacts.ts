@@ -3,7 +3,7 @@
  *
  * ## The reason this file exists
  *
- * The bucket is **private**, and it holds far more than the signed documents a consumer needs: page
+ * The bucket is **private**, and it holds far more than the signed documents a consumer needs: composition
  * drafts, component source, user records, the authorization manifests. The route beside this reads
  * paths on the browser's behalf, and a route that read *whatever path it was given* would be an
  * unauthenticated window onto all of it — a directory traversal where the traversal is simply the
@@ -19,7 +19,7 @@
  *
  * - the **key manifest**, at one fixed path;
  * - a **key file**, by key id (SIGNING.REGISTRY-2);
- * - a **published page tree**, by name;
+ * - a **published composition tree**, by name;
  * - a **publication**, by component and release.
  *
  * Every one of them is a signed, published document. Publishing is the act that makes a document
@@ -44,12 +44,12 @@ const REGISTRY = '.genoacms/keys/public.json'
  * One path segment: no separators, no traversal, and not empty.
  *
  * `..` is excluded by the character class rather than by looking for it, because looking for it is
- * the check people write and then miss an encoding of. A name here is a page name or a uid, and
+ * the check people write and then miss an encoding of. A name here is a composition name or a uid, and
  * neither has any business containing a dot-dot or a slash.
  */
 const SEGMENT = '[A-Za-z0-9][A-Za-z0-9._-]*'
 
-const PAGE_TREE = new RegExp(`^\\.genoacms/pages/readables/${SEGMENT}$`)
+const COMPOSITION_TREE = new RegExp(`^\\.genoacms/compositions/readables/${SEGMENT}$`)
 const KEY_FILE = /^\.genoacms\/keys\/public\/[0-9a-f]{16}\.json$/
 const PUBLICATION = new RegExp(`^\\.genoacms/components/public/${SEGMENT}/${SEGMENT}\\.json$`)
 
@@ -74,7 +74,7 @@ const PUBLICATION = new RegExp(`^\\.genoacms/components/public/${SEGMENT}/${SEGM
  */
 const isPublishedDocument = (path: string): boolean => {
   if (path === REGISTRY) return true
-  return KEY_FILE.test(path) || PAGE_TREE.test(path) || PUBLICATION.test(path)
+  return KEY_FILE.test(path) || COMPOSITION_TREE.test(path) || PUBLICATION.test(path)
 }
 
 export { isPublishedDocument, REGISTRY, KEY_FILE }

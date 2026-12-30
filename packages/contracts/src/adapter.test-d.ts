@@ -68,10 +68,16 @@ describe('descriptors and runtimes', () => {
   })
 
   it('CONTRACT.ADAPTER-1: a language descriptor declares its language', () => {
-    const declared = defineLanguageAdapter<Options>({ language: 'x', runtime: 'x' })
+    const declared = defineLanguageAdapter<Options>({ language: 'x', platforms: ['web-esmodule'], runtime: 'x' })
     expectTypeOf(declared).toEqualTypeOf<LanguageDescriptor<Options>>()
     // @ts-expect-error
-    defineLanguageAdapter<Options>({ runtime: 'x' })
+    defineLanguageAdapter<Options>({ platforms: ['web-esmodule'], runtime: 'x' })
+  })
+
+  it('CONTRACT.ADAPTER-1: a language descriptor without platforms is a type error', () => {
+    type Refused<Declaration> = Declaration extends Parameters<typeof defineLanguageAdapter<Options>>[0] ? false : true
+
+    expectTypeOf<Refused<{ language: 'x', runtime: 'x' }>>().toEqualTypeOf<true>()
   })
 
   it('CONTRACT.ADAPTER-2: a deployment target\'s descriptor, context and procedure', () => {

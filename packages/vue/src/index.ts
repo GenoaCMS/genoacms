@@ -1,5 +1,5 @@
 export { vue } from './renderer.js'
 export { provideGenoa, useGenoaNode, useGenoaNodeUid } from './context.js'
-export { GenoaPage } from './GenoaPage.js'
+export { GenoaComposition } from './GenoaComposition.js'
 export { Children } from './Children.js'
-export type { GenoaPageProps, ChildrenProps } from './context.js'
+export type { GenoaCompositionProps, ChildrenProps } from './context.js'

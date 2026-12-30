@@ -7,7 +7,7 @@ commits: [1d785600, 87c78564, 031388aa, 0bf6d1d4, 7611f15f, 0402b88f]
 audit: []
 depends: [59]
 architecture: [architecture/components/README.md, architecture/sdk.md, architecture/agent-access.md, architecture/collections.md]
-changes: [COMPONENTS.CATALOG-13 added, COMPONENTS.CATALOG-14 added, COMPONENTS.PAGE-14 added, COMPONENTS.PAGE-15 added, COMPONENTS.PAGE-16 added, COMPONENTS.PAGE-17 added, COMPONENTS.TREE-5 added, SDK.INIT-1 added, SDK.READ-3 added, SDK.RESOLVE-3 added, COMPONENTS.CATALOG-3 compatible, COMPONENTS.PAGE-2 compatible, COMPONENTS.PAGE-4 compatible, COMPONENTS.PAGE-10 compatible, COMPONENTS.TREE-2 breaking, COMPONENTS.TREE-3 compatible, AGENT.TOOL-11 compatible, AGENT.TOOL-17 compatible, COLLECTIONS.PICKER-1 compatible, COLLECTIONS.PICKER-2 compatible, SDK.READ-2 breaking, SDK.RESOLVE-1 breaking, SDK.RESOLVE-2 compatible]
+changes: [COMPONENTS.CATALOG-13 added, COMPONENTS.CATALOG-14 added, COMPONENTS.COMPOSITION-14 added, COMPONENTS.COMPOSITION-15 added, COMPONENTS.COMPOSITION-16 added, COMPONENTS.COMPOSITION-17 added, COMPONENTS.TREE-5 added, SDK.INIT-1 added, SDK.READ-3 added, SDK.RESOLVE-3 added, COMPONENTS.CATALOG-3 compatible, COMPONENTS.COMPOSITION-2 compatible, COMPONENTS.COMPOSITION-4 compatible, COMPONENTS.COMPOSITION-10 compatible, COMPONENTS.TREE-2 breaking, COMPONENTS.TREE-3 compatible, AGENT.TOOL-11 compatible, AGENT.TOOL-17 compatible, COLLECTIONS.PICKER-1 compatible, COLLECTIONS.PICKER-2 compatible, SDK.READ-2 breaking, SDK.RESOLVE-1 breaking, SDK.RESOLVE-2 compatible]
 commit-subject: "feat(core,sdk,internal,language-adapter-ts): document reference attributes and hoistGenoa (RFC-0064)"
 ---
 
@@ -41,8 +41,8 @@ const rendered = await genoa.render(tree.value, { components })
 Summary of changes:
 
 1. **A new attribute type, `documentReference`.** Defined in COMPONENTS.CATALOG-13 (Document reference attributes) and COMPONENTS.CATALOG-14 (Choosing the accepted collections). Its value is `Array<{ collection, id }>`. Its schema MAY limit collections with `items.properties.collection.enum`, carries `minItems`, `maxItems`, `uniqueItems: true`, and has no `default`. The registrar offers every catalog collection under `Accepted collections`.
-2. **Saving references.** Defined in COMPONENTS.PAGE-14 (Saving document references). Only a changed value is checked. Only its new references are checked against `enum`, `db:collection:read`, and collection existence, in that order. The page screens in COMPONENTS.PAGE-4 (Editing a node) and `set_values` in AGENT.TOOL-11 (Setting values) share this check.
-3. **Showing and picking.** Defined in COMPONENTS.PAGE-15 (Reading the referenced documents), COMPONENTS.PAGE-16 (Picking documents), and COMPONENTS.PAGE-17 (The referenced documents in the node editor). Opening a node reads its stored documents whole, without collection permissions, after the node answers. The editor picks one collection at a time via the listing and shows each document or warning.
+2. **Saving references.** Defined in COMPONENTS.COMPOSITION-14 (Saving document references). Only a changed value is checked. Only its new references are checked against `enum`, `db:collection:read`, and collection existence, in that order. The page screens in COMPONENTS.COMPOSITION-4 (Editing a node) and `set_values` in AGENT.TOOL-11 (Setting values) share this check.
+3. **Showing and picking.** Defined in COMPONENTS.COMPOSITION-15 (Reading the referenced documents), COMPONENTS.COMPOSITION-16 (Picking documents), and COMPONENTS.COMPOSITION-17 (The referenced documents in the node editor). Opening a node reads its stored documents whole, without collection permissions, after the node answers. The editor picks one collection at a time via the listing and shows each document or warning.
 4. **The published tree.** Defined in COMPONENTS.TREE-5 (Document references in the tree). A reference value stays in the tree as stored. Building reads no referenced document.
 5. **The SDK.** Defined in SDK.INIT-1 (Hoisting the SDK), SDK.READ-3 (References in a tree), and SDK.RESOLVE-3 (Resolving documents). `hoistGenoa` takes `storage` and per-collection document resolvers, verifies the key manifest before answering, and resolves and renders pages with those resolvers. Every document is resolved once and all at once. Existing entry points stay unchanged and refuse pages holding references.
 6. **The TypeScript language adapter.** Types the parameter of a `documentReference` attribute as `readonly unknown[]`, the documents the SDK resolves.
@@ -53,7 +53,7 @@ Summary of changes:
 The statements this RFC adds are those of `components/` and `sdk.md` marked `new (no RFC yet)` at `16dc39e5`. Their text in those documents is normative as written and is not repeated here. This RFC changes their `State:` to `new (RFC-0064)`:
 
 - `components/` component and tree statements: COMPONENTS.CATALOG-13 (Document reference attributes), COMPONENTS.CATALOG-14 (Choosing the accepted collections), and COMPONENTS.TREE-5 (Document references in the tree).
-- `components/` page statements: COMPONENTS.PAGE-14 (Saving document references), COMPONENTS.PAGE-15 (Reading the referenced documents), COMPONENTS.PAGE-16 (Picking documents), and COMPONENTS.PAGE-17 (The referenced documents in the node editor).
+- `components/` page statements: COMPONENTS.COMPOSITION-14 (Saving document references), COMPONENTS.COMPOSITION-15 (Reading the referenced documents), COMPONENTS.COMPOSITION-16 (Picking documents), and COMPONENTS.COMPOSITION-17 (The referenced documents in the node editor).
 - `sdk.md` statements: SDK.INIT-1 (Hoisting the SDK), SDK.READ-3 (References in a tree), and SDK.RESOLVE-3 (Resolving documents).
 - Scenarios: COMPONENTS.J-1c (limit a document reference to some collections), COMPONENTS.J-5d (reference documents on a page), and SDK.J-1b (render a page that references documents).
 
@@ -63,26 +63,26 @@ The changed statements follow, each in full.
 
 As now, with this row added after `storageResource`:
 
-| `type` | `schema.type` | Value on a page — COMPONENTS.PAGE-1 (A page entry) | Constraints a schema MAY carry |
+| `type` | `schema.type` | Value on a page — COMPONENTS.COMPOSITION-1 (A page entry) | Constraints a schema MAY carry |
 | :-- | :-- | :-- | :-- |
 | `documentReference` | `array` of `{ collection, id }` — COMPONENTS.CATALOG-13 (Document reference attributes) | `Array<{ collection, id }>` | `items.properties.collection.enum` (accepted collection names; absent accepts any, never empty), `minItems`, `maxItems` |
 
-#### COMPONENTS.PAGE-2 · Creating a page (`components/`)
+#### COMPONENTS.COMPOSITION-2 · Creating a page (`components/`)
 
 As now, updating the new-node default value rule as follows. "A new node has a value for every attribute of the component's stored header: the schema's `default` when it is truthy, otherwise `false`, `0`, `''`, or `[]` for `link`, `storageResource`, `documentReference` and `components`."
 
-#### COMPONENTS.PAGE-4 · Editing a node (`components/`)
+#### COMPONENTS.COMPOSITION-4 · Editing a node (`components/`)
 
-As now, updating the non-slot value validation rule as follows. Each value of a non-slot attribute is checked as AGENT.TOOL-11 (Setting values) checks it, and a `documentReference` value as COMPONENTS.PAGE-14 (Saving document references) says. A value that fails fails the action with 400 `{ reason: 'pages/invalid-value: <attribute uid>: <what does not match>' }`. A permission denial from COMPONENTS.PAGE-14 (Saving document references) fails the action with 403.
+As now, updating the non-slot value validation rule as follows. Each value of a non-slot attribute is checked as AGENT.TOOL-11 (Setting values) checks it, and a `documentReference` value as COMPONENTS.COMPOSITION-14 (Saving document references) says. A value that fails fails the action with 400 `{ reason: 'pages/invalid-value: <attribute uid>: <what does not match>' }`. A permission denial from COMPONENTS.COMPOSITION-14 (Saving document references) fails the action with 403.
 
-#### COMPONENTS.PAGE-10 · Page permissions (`components/`)
+#### COMPONENTS.COMPOSITION-10 · Page permissions (`components/`)
 
 As now, with two rows added to the table:
 
 | Operation | Permission |
 | :-- | :-- |
-| adding a reference into a collection — COMPONENTS.PAGE-14 (Saving document references) | `db:collection:read` on that collection, besides the edit's own |
-| reading the documents a node references — COMPONENTS.PAGE-15 (Reading the referenced documents) | `pages:read` alone |
+| adding a reference into a collection — COMPONENTS.COMPOSITION-14 (Saving document references) | `db:collection:read` on that collection, besides the edit's own |
+| reading the documents a node references — COMPONENTS.COMPOSITION-15 (Reading the referenced documents) | `pages:read` alone |
 
 #### COMPONENTS.TREE-2 · A node of the tree (`components/`)
 
@@ -103,7 +103,7 @@ As now, with this row added after `storageResource`:
 
 #### AGENT.TOOL-11 · Setting values (`agent-access.md`)
 
-`set_values({ page, version, node, values })`, `values` mapping attribute uids to values, replaces those values of the node and returns `{ version }`. Each value must match its attribute's type in `components/` COMPONENTS.CATALOG-3 (Attributes) and meta-schema, with a `documentReference` value checked under `components/` COMPONENTS.PAGE-14 (Saving document references). One that does not fails with `pages/invalid-value: <attribute uid>: <what does not match>`, a permission denial from COMPONENTS.PAGE-14 (Saving document references) is thrown, and nothing is written. An attribute of type `components` fails with `pages/slot-not-a-value: <uid>`. Slots change through AGENT.TOOL-10 (Adding a node), AGENT.TOOL-12 (Moving a node), and AGENT.TOOL-13 (Removing a node).
+`set_values({ page, version, node, values })`, `values` mapping attribute uids to values, replaces those values of the node and returns `{ version }`. Each value must match its attribute's type in `components/` COMPONENTS.CATALOG-3 (Attributes) and meta-schema, with a `documentReference` value checked under `components/` COMPONENTS.COMPOSITION-14 (Saving document references). One that does not fails with `pages/invalid-value: <attribute uid>: <what does not match>`, a permission denial from COMPONENTS.COMPOSITION-14 (Saving document references) is thrown, and nothing is written. An attribute of type `components` fails with `pages/slot-not-a-value: <uid>`. Slots change through AGENT.TOOL-10 (Adding a node), AGENT.TOOL-12 (Moving a node), and AGENT.TOOL-13 (Removing a node).
 
 #### AGENT.TOOL-17 · Tool permissions (`agent-access.md`)
 
@@ -111,11 +111,11 @@ As now, with the `set_values` row updated:
 
 | Tool | Permissions |
 | :-- | :-- |
-| `set_values` | `pages:read`, `pages:content_edit`, and `db:collection:read` on each added reference's collection — `components/` COMPONENTS.PAGE-14 (Saving document references) |
+| `set_values` | `pages:read`, `pages:content_edit`, and `db:collection:read` on each added reference's collection — `components/` COMPONENTS.COMPOSITION-14 (Saving document references) |
 
 #### COLLECTIONS.PICKER-1 · Opening a picker (`collections.md`)
 
-A reference, references, file, or files field opens its picker in a new tab. Each `Choose from <collection>` button of a `documentReference` attribute on a page does the same — `components/` COMPONENTS.PAGE-16 (Picking documents). Files open `/storage?selectionId=<id>` and references open `/collections/<collection>?selectionId=<id>`, where `<id>` is a random UUID of that field or button, fixed while mounted.
+A reference, references, file, or files field opens its picker in a new tab. Each `Choose from <collection>` button of a `documentReference` attribute on a page does the same — `components/` COMPONENTS.COMPOSITION-16 (Picking documents). Files open `/storage?selectionId=<id>` and references open `/collections/<collection>?selectionId=<id>`, where `<id>` is a random UUID of that field or button, fixed while mounted.
 
 #### COLLECTIONS.PICKER-2 · The picker protocol (`collections.md`)
 
@@ -126,7 +126,7 @@ As now, except its last paragraph, which becomes this table and the sentence aft
 | reference, file | `1` |
 | references | `0` (no limit) |
 | files | the schema's `maxItems`, or `0` |
-| `documentReference` attribute | what `components/` COMPONENTS.PAGE-16 (Picking documents) says |
+| `documentReference` attribute | what `components/` COMPONENTS.COMPOSITION-16 (Picking documents) says |
 
 The opener closes its channel when the field unmounts.
 
@@ -155,16 +155,16 @@ As now, updating the `isChildren` rule as follows. `isChildren(value)` is true f
 | :-- | :-- | :-- |
 | Refused manifest | `hoistGenoa` reads a refused manifest — SDK.INIT-1 (Hoisting the SDK) | Rejects with `new Error(<reason>)` |
 | Missing resolvers | Tree references collections with no resolver — SDK.RESOLVE-3 (Resolving documents) | Refuses with `document-resolver-missing: 'a', 'b'` |
-| Non-list value | Changed `documentReference` value is not a list — COMPONENTS.PAGE-14 (Saving document references) | Fails with `must be a list` |
-| Malformed item | Changed value holds a bad entry — COMPONENTS.PAGE-14 (Saving document references) | Fails with `must be a { collection, id } object` |
-| Duplicate reference | Changed value repeats `{ collection, id }` — COMPONENTS.PAGE-14 (Saving document references) | Fails with `<collection>/<id> is referenced twice` |
-| Below minimum | Shrinking value breaks `minItems` — COMPONENTS.PAGE-14 (Saving document references) | Fails with `must have at least <n> items` |
-| Above maximum | Growing value breaks `maxItems` — COMPONENTS.PAGE-14 (Saving document references) | Fails with `must have at most <n> items` |
-| Wildcard collection | New reference targets `'*'` — COMPONENTS.PAGE-14 (Saving document references) | Throws `PermissionDeniedError` naming resource `'*'` |
+| Non-list value | Changed `documentReference` value is not a list — COMPONENTS.COMPOSITION-14 (Saving document references) | Fails with `must be a list` |
+| Malformed item | Changed value holds a bad entry — COMPONENTS.COMPOSITION-14 (Saving document references) | Fails with `must be a { collection, id } object` |
+| Duplicate reference | Changed value repeats `{ collection, id }` — COMPONENTS.COMPOSITION-14 (Saving document references) | Fails with `<collection>/<id> is referenced twice` |
+| Below minimum | Shrinking value breaks `minItems` — COMPONENTS.COMPOSITION-14 (Saving document references) | Fails with `must have at least <n> items` |
+| Above maximum | Growing value breaks `maxItems` — COMPONENTS.COMPOSITION-14 (Saving document references) | Fails with `must have at most <n> items` |
+| Wildcard collection | New reference targets `'*'` — COMPONENTS.COMPOSITION-14 (Saving document references) | Throws `PermissionDeniedError` naming resource `'*'` |
 
 #### Item-count limits on save
 
-In COMPONENTS.PAGE-14 (Saving document references), a non-array stored value counts as length `0`. Comparing the sent list length against the stored list length:
+In COMPONENTS.COMPOSITION-14 (Saving document references), a non-array stored value counts as length `0`. Comparing the sent list length against the stored list length:
 
 | Case | Condition | Outcome |
 | :-- | :-- | :-- |
@@ -174,8 +174,8 @@ In COMPONENTS.PAGE-14 (Saving document references), a non-array stored value cou
 
 #### Validation stage order, deferred reads, and shared document values
 
-- **Stage order across references.** Each check stage of COMPONENTS.PAGE-14 (Saving document references) runs over every new reference before the next stage starts. One reference refused by `enum` fails before an unreadable collection; a permission denial on one collection fails before `no collection` on another.
-- **Node-scoped deferred document reads.** Opening a node reads only the documents named by that node's stored values, all at once, after the node's own data is answered — COMPONENTS.PAGE-15 (Reading the referenced documents).
+- **Stage order across references.** Each check stage of COMPONENTS.COMPOSITION-14 (Saving document references) runs over every new reference before the next stage starts. One reference refused by `enum` fails before an unreadable collection; a permission denial on one collection fails before `no collection` on another.
+- **Node-scoped deferred document reads.** Opening a node reads only the documents named by that node's stored values, all at once, after the node's own data is answered — COMPONENTS.COMPOSITION-15 (Reading the referenced documents).
 - **Shared document values.** In SDK.RESOLVE-3 (Resolving documents), resolution calls a resolver once per `collection` and `id`. Its returned value is placed unchanged and unfrozen into every list naming it, while the list itself is frozen.
 
 ### Target diagrams
@@ -207,12 +207,12 @@ In COMPONENTS.PAGE-14 (Saving document references), a non-array stored value cou
 
 **Blindspots & missed edge cases**
 - **A document is CMS editors' data, never a node.** An editor can write a document shaped like a resolved node with an `executable`. Checking shape alone would run unsigned code. SDK.RESOLVE-2 (The prebuilt components a page needs) and SDK.RESOLVE-3 (Resolving documents) exclude document lists by identity, and a test plants such a document.
-- A renamed collection breaks every reference into it; only the warning in COMPONENTS.PAGE-17 (The referenced documents in the node editor) shows it.
+- A renamed collection breaks every reference into it; only the warning in COMPONENTS.COMPOSITION-17 (The referenced documents in the node editor) shows it.
 - Every node referencing one document shares one object. A dynamic component that mutates it changes what others receive, as with `passthrough`. Freezing the site's documents was judged too intrusive.
 - When an attribute's `enum` names a collection no longer in the catalog, the node editor omits it from picker buttons and COMPONENTS.CATALOG-14 (Choosing the accepted collections) shows it as `(no longer exists)`.
 - The registrar shows every collection name to anyone who edits a component (the author's decision), so collection names are not confidential from component editors.
 - Agents read a page's references through `get_page` as stored. This RFC gives them no tool to read referenced documents beyond the collection tools, which keep their permissions.
-- A replacement keeps a value that already breaks `maxItems` after a schema tightened. The item-count rule of COMPONENTS.PAGE-14 (Saving document references) checks `maxItems` only when a value grows, so such a value shrinks only when a user removes references.
+- A replacement keeps a value that already breaks `maxItems` after a schema tightened. The item-count rule of COMPONENTS.COMPOSITION-14 (Saving document references) checks `maxItems` only when a value grows, so such a value shrinks only when a user removes references.
 - `'*'` is no collection a reference can name. Referencing it causes a permission denial even for an administrator, rather than the 500 `permission-check-wildcard-resource` gives. The collection route `/collections/*` reaches `permission-check-wildcard-resource` still, outside this RFC.
 
 <!-- Plane 2 — Implementation & Proof (Agent Blueprint). -->
@@ -255,8 +255,8 @@ export function referenceEdit (
 ): { problem?: string; added: AddedReference[] }
 ```
 
-- `defaultValueOf` returns `[]` for `documentReference` — COMPONENTS.PAGE-2 (Creating a page).
-- `referenceEdit` handles shape, item-count limits (wording matching `listProblem`), and `enum` acceptance of COMPONENTS.PAGE-14 (Saving document references). A non-array `stored` counts as empty for length comparison.
+- `defaultValueOf` returns `[]` for `documentReference` — COMPONENTS.COMPOSITION-2 (Creating a page).
+- `referenceEdit` handles shape, item-count limits (wording matching `listProblem`), and `enum` acceptance of COMPONENTS.COMPOSITION-14 (Saving document references). A non-array `stored` counts as empty for length comparison.
 - `applyValueEdit` and `setValues` keep unchanged `documentReference` values without checking (`sameValue`), check changed ones with `referenceEdit`, and return `addedReferences: AddedReference[]` (`[]` when none).
 
 In `packages/core/src/lib/script/components/page/references.server.ts`:
@@ -285,10 +285,10 @@ export function documentFields (reference: CollectionReference, data: Record<str
 ### Routes, UI controls, MCP, and test config
 
 - Node route `+page.server.ts`: `load` takes `locals` and adds `referencedDocuments` (unawaited promise of `readReferencedDocuments(node)`) and `pickable: Record<string, string[]>`. Each `pickable[uid]` holds the attribute's `enum`, or all names of `getCollectionReferences()` when absent, kept only when in the catalog and `hasPermission(ctx, 'db:collection:read', name)`, in catalog order.
-- `documents.remote.ts` validation and read: exports remote query `pickedDocument({ collection, id })` for unsaved picked references (COMPONENTS.PAGE-17). Rejects non-objects or non-string/empty `collection` or `id` with `error(400, 'pages/invalid-reference')` before reading. Then calls `requireCollectionRead`, `getUserCollectionReference(ctx, collection)`, and `getUserDocument(ctx, { collection: reference, id })` from `database/user.server.ts` so COLLECTIONS.DOCUMENT-1 and COLLECTIONS.DOCUMENT-2 apply.
+- `documents.remote.ts` validation and read: exports remote query `pickedDocument({ collection, id })` for unsaved picked references (COMPONENTS.COMPOSITION-17). Rejects non-objects or non-string/empty `collection` or `id` with `error(400, 'pages/invalid-reference')` before reading. Then calls `requireCollectionRead`, `getUserCollectionReference(ctx, collection)`, and `getUserDocument(ctx, { collection: reference, id })` from `database/user.server.ts` so COLLECTIONS.DOCUMENT-1 and COLLECTIONS.DOCUMENT-2 apply.
 - `documents.remote.ts` results: returns `ReferencedDocument` (`no-collection` for `collection/not-found`, `absent` when missing, `failed` with message on other errors) and lets permission denials propagate.
 - `Editor/types/DocumentReference.svelte`: takes `{ data, onvalue }` (like `StorageResource.svelte`) and reads `page.data.pickable[uid]`, `page.data.referencedDocuments`, and layout `page.data.grants` via `$app/state`. Renders one `Choose from <collection>` per pickable collection, each with its own `ITC` `selectionId`.
-- `Editor/types/ReferencedDocument.svelte`: renders `Remove <collection>/<id>`, `Loading <collection>/<id>…`, fields via `Cell.svelte` and `cellOf` from `collections/[collectionName]/listing.ts`, and COMPONENTS.PAGE-17 warnings. Shows `Open <id>` (`target="_blank"`) when `page.data.grants` holds `db:collection:read` on the collection.
+- `Editor/types/ReferencedDocument.svelte`: renders `Remove <collection>/<id>`, `Loading <collection>/<id>…`, fields via `Cell.svelte` and `cellOf` from `collections/[collectionName]/listing.ts`, and COMPONENTS.COMPOSITION-17 warnings. Shows `Open <id>` (`target="_blank"`) when `page.data.grants` holds `db:collection:read` on the collection.
 - Registrar `Editor/DocumentReference.svelte`: takes `{ schema }` and reads `page.data.collections` (from `getCollectionReferences()`). Edits `Accepted collections` (COMPONENTS.CATALOG-14) and `minItems`/`maxItems` like `StorageResource.svelte`. Replaces `schema.items` with new objects on every change and never mutates in place because `AddAttribute.svelte` hands every new attribute the same init object.
 - `mcp/tools/registry.server.ts` and `components/utils.ts`: add `documentReference` to `ATTRIBUTE_TYPES` and `{ icon: 'collection', color: 'amber-500' }` to the icon map.
 - `testing/components.ts`: add `attribute.documentReference(uid, title, constraints)` like `attribute.storageResource`; `emptyValue` returns `[]`.
@@ -335,7 +335,7 @@ The audits COMPONENTS.S-4 and SDK.S-1 found COMPONENTS.F-35, SDK.F-2 and SDK.F-3
 | :-- | :-- |
 | COMPONENTS.F-35 | `referencesOf` takes only array values, and from them only objects whose `collection` and `id` are strings. |
 | SDK.F-2 | The test `SDK.INIT-1: hoisting verifies the key manifest before it answers` carries SDK.J-1b in its title. No assertion changes. |
-| COMPONENTS.F-48 | `DocumentReference.svelte` reads a reference that is not among the stored documents of the node as the user, through `pickedDocument` (COMPONENTS.PAGE-17). COMPONENTS.S-5 found it. |
+| COMPONENTS.F-48 | `DocumentReference.svelte` reads a reference that is not among the stored documents of the node as the user, through `pickedDocument` (COMPONENTS.COMPOSITION-17). COMPONENTS.S-5 found it. |
 | SDK.F-3 | The test `SDK.RESOLVE-3: every document is resolved once and all at once, with the publications` carries SDK.J-1b in its title. No assertion changes. |
 
 ## Files
@@ -347,13 +347,13 @@ The audits COMPONENTS.S-4 and SDK.S-1 found COMPONENTS.F-35, SDK.F-2 and SDK.F-3
 | `packages/internal/src/components/attributes.d.ts` | Add `DocumentReferenceAttributeType`, `DocumentReferenceValue`, `DocumentReferenceMetaSchema` (COMPONENTS.CATALOG-13), and `DocumentReferenceAttribute` to `AttributeType` and `Attribute`. |
 | `packages/core/src/lib/script/components/componentHeader/attribute/schemas.ts` | Export `documentReferenceValueSchema` (COMPONENTS.CATALOG-13 `items` without `enum`), mirroring `linkValueSchema`. |
 | `packages/core/src/lib/script/components/componentHeader/component/types.ts`, `component/schemas.ts`, `component/attributeInits.ts`, `attribute/types.ts` | Re-export types, add `documentReferenceMetaSchema`, `documentReferenceAttributeSchema`, `documentReferenceSchemaInit`, and `DocumentReferencesAttributeValue` (see Implementation). |
-| `packages/core/src/lib/script/components/page/edits.ts` | Return `[]` in `defaultValueOf` (COMPONENTS.PAGE-2); export `referenceEdit` and collect `addedReferences` in `applyValueEdit` and `setValues` (COMPONENTS.PAGE-14). |
-| `packages/core/src/lib/script/components/page/references.server.ts` | **New.** Export `requireCollectionRead`, `requireReadableNewReferences` (COMPONENTS.PAGE-14), `readReferencedDocuments` (COMPONENTS.PAGE-15), and `documentFields` (see Implementation). |
+| `packages/core/src/lib/script/components/page/edits.ts` | Return `[]` in `defaultValueOf` (COMPONENTS.COMPOSITION-2); export `referenceEdit` and collect `addedReferences` in `applyValueEdit` and `setValues` (COMPONENTS.COMPOSITION-14). |
+| `packages/core/src/lib/script/components/page/references.server.ts` | **New.** Export `requireCollectionRead`, `requireReadableNewReferences` (COMPONENTS.COMPOSITION-14), `readReferencedDocuments` (COMPONENTS.COMPOSITION-15), and `documentFields` (see Implementation). |
 | `packages/core/src/lib/script/components/page/page.server.ts` | Allow `applyPageEdit`'s `authorize` callback to return a promise and await it before saving. |
-| `packages/core/src/lib/script/components/page/user.server.ts` | Authorize `editUserNode` and `setUserValues` with `requireReadableNewReferences(ctx, result.addedReferences)` after page permissions (COMPONENTS.PAGE-14). |
-| `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/+page.server.ts` | Take `locals` in `load`; return unawaited `referencedDocuments` (COMPONENTS.PAGE-15) and catalog-ordered `pickable` collections per attribute (COMPONENTS.PAGE-16). |
-| `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/documents.remote.ts` | **New.** Export remote query `pickedDocument({ collection, id })` validating input, enforcing `requireCollectionRead`, COLLECTIONS.DOCUMENT-1, and COLLECTIONS.DOCUMENT-2 (COMPONENTS.PAGE-17). |
-| `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/DocumentReference.svelte`, `Editor/types/ReferencedDocument.svelte` | **New.** Node editor picker buttons, loading state, listing-cell document fields, `Open <id>` for readers, `Remove`, and warnings (COMPONENTS.PAGE-16, COMPONENTS.PAGE-17). |
+| `packages/core/src/lib/script/components/page/user.server.ts` | Authorize `editUserNode` and `setUserValues` with `requireReadableNewReferences(ctx, result.addedReferences)` after page permissions (COMPONENTS.COMPOSITION-14). |
+| `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/+page.server.ts` | Take `locals` in `load`; return unawaited `referencedDocuments` (COMPONENTS.COMPOSITION-15) and catalog-ordered `pickable` collections per attribute (COMPONENTS.COMPOSITION-16). |
+| `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/documents.remote.ts` | **New.** Export remote query `pickedDocument({ collection, id })` validating input, enforcing `requireCollectionRead`, COLLECTIONS.DOCUMENT-1, and COLLECTIONS.DOCUMENT-2 (COMPONENTS.COMPOSITION-17). |
+| `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/DocumentReference.svelte`, `Editor/types/ReferencedDocument.svelte` | **New.** Node editor picker buttons, loading state, listing-cell document fields, `Open <id>` for readers, `Remove`, and warnings (COMPONENTS.COMPOSITION-16, COMPONENTS.COMPOSITION-17). |
 | `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/Attribute.svelte` | Add branch for `documentReference`. |
 | `packages/core/src/routes/(admin)/components/registrar/[componentId]/+page.server.ts`, `Editor/Attribute.svelte`, `Editor/DocumentReference.svelte` | Return `collections` from `load`; add **new** `DocumentReference.svelte` editing `Accepted collections` (COMPONENTS.CATALOG-14) and `minItems`/`maxItems` without mutating `schema.items`. |
 | `packages/core/src/lib/script/components/page/tree/index.ts`, `tree/types.ts` | Return `documentReference` values as stored in `attributeDataToNodeValue` (COMPONENTS.TREE-5); add `Array<DocumentReferenceValue>` to `ReadableAttributeValue` (COMPONENTS.TREE-2). |
@@ -397,39 +397,39 @@ Written first, marked `it.fails`, by an agent that has not seen the implementati
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `COMPONENTS.PAGE-2: a new node holds an empty list for a document reference` | Header with a `documentReference` attribute | `newNode` runs | Attribute value is `[]` |
-| `COMPONENTS.PAGE-14: an unchanged value is kept without a check` | Stored value `[{collection:'gone',id:'1'}]` breaking current `enum` and `minItems: 2` | Node edited with same value and changed string via `applyNodeEdit` and `setValues` | Both succeed and `addedReferences` is empty |
-| `COMPONENTS.PAGE-14: a changed value must be references, each once` | Changed values `'x'`, `[{collection:'a'}]`, `[{collection:'a',id:''}]`, `[{collection:'a',id:'1',extra:1}]`, duplicate `a/1` | Node edited | Each fails with `pages/invalid-value: <uid>: …` and nothing is applied |
-| `COMPONENTS.PAGE-14: minItems is checked only when the value shrinks, maxItems only when it grows` | `minItems: 2` and 3 stored | Two removed via `applyNodeEdit` and `setValues` | Fails with `must have at least 2 items` |
-| `COMPONENTS.PAGE-14: minItems is checked only when the value shrinks, maxItems only when it grows` | `minItems: 2` and none stored | One added via `applyNodeEdit` and `setValues` | Succeeds |
-| `COMPONENTS.PAGE-14: minItems is checked only when the value shrinks, maxItems only when it grows` | `maxItems: 3` and 3 stored | One added via `applyNodeEdit` and `setValues` | Fails with `must have at most 3 items` |
-| `COMPONENTS.PAGE-14: minItems is checked only when the value shrinks, maxItems only when it grows` | `maxItems: 3` and 5 stored | One removed via `applyNodeEdit` and `setValues` | Succeeds |
-| `COMPONENTS.PAGE-14: minItems is checked only when the value shrinks, maxItems only when it grows` | `maxItems: 3` and 5 stored | One replaced by a new reference via `applyNodeEdit` and `setValues` | Succeeds with the new reference in `addedReferences` |
-| `COMPONENTS.PAGE-14: only a new reference must be accepted, and each carries its attribute` | `enum: ['a']` on `r1` and stored reference into `b` | Reference `a/2` added via `applyNodeEdit` and `setValues` | Succeeds with `addedReferences` `[{ attributeUid: 'r1', collection: 'a', id: '2' }]` |
-| `COMPONENTS.PAGE-14: only a new reference must be accepted, and each carries its attribute` | `enum: ['a']` on `r1` and stored reference into `b` | Reference into `c` added via `applyNodeEdit` and `setValues` | Fails with `pages/invalid-value: r1: c is not accepted` |
+| `COMPONENTS.COMPOSITION-2: a new node holds an empty list for a document reference` | Header with a `documentReference` attribute | `newNode` runs | Attribute value is `[]` |
+| `COMPONENTS.COMPOSITION-14: an unchanged value is kept without a check` | Stored value `[{collection:'gone',id:'1'}]` breaking current `enum` and `minItems: 2` | Node edited with same value and changed string via `applyNodeEdit` and `setValues` | Both succeed and `addedReferences` is empty |
+| `COMPONENTS.COMPOSITION-14: a changed value must be references, each once` | Changed values `'x'`, `[{collection:'a'}]`, `[{collection:'a',id:''}]`, `[{collection:'a',id:'1',extra:1}]`, duplicate `a/1` | Node edited | Each fails with `pages/invalid-value: <uid>: …` and nothing is applied |
+| `COMPONENTS.COMPOSITION-14: minItems is checked only when the value shrinks, maxItems only when it grows` | `minItems: 2` and 3 stored | Two removed via `applyNodeEdit` and `setValues` | Fails with `must have at least 2 items` |
+| `COMPONENTS.COMPOSITION-14: minItems is checked only when the value shrinks, maxItems only when it grows` | `minItems: 2` and none stored | One added via `applyNodeEdit` and `setValues` | Succeeds |
+| `COMPONENTS.COMPOSITION-14: minItems is checked only when the value shrinks, maxItems only when it grows` | `maxItems: 3` and 3 stored | One added via `applyNodeEdit` and `setValues` | Fails with `must have at most 3 items` |
+| `COMPONENTS.COMPOSITION-14: minItems is checked only when the value shrinks, maxItems only when it grows` | `maxItems: 3` and 5 stored | One removed via `applyNodeEdit` and `setValues` | Succeeds |
+| `COMPONENTS.COMPOSITION-14: minItems is checked only when the value shrinks, maxItems only when it grows` | `maxItems: 3` and 5 stored | One replaced by a new reference via `applyNodeEdit` and `setValues` | Succeeds with the new reference in `addedReferences` |
+| `COMPONENTS.COMPOSITION-14: only a new reference must be accepted, and each carries its attribute` | `enum: ['a']` on `r1` and stored reference into `b` | Reference `a/2` added via `applyNodeEdit` and `setValues` | Succeeds with `addedReferences` `[{ attributeUid: 'r1', collection: 'a', id: '2' }]` |
+| `COMPONENTS.COMPOSITION-14: only a new reference must be accepted, and each carries its attribute` | `enum: ['a']` on `r1` and stored reference into `b` | Reference into `c` added via `applyNodeEdit` and `setValues` | Fails with `pages/invalid-value: r1: c is not accepted` |
 
 ### `packages/core/src/lib/script/components/page/references.server.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `COMPONENTS.PAGE-14: every collection's read is checked before any collection is resolved` | User reading `gone` but not `secret`, catalog without `gone` | `requireReadableNewReferences` receives references into `gone` then `secret` | Permission denial on `secret` is thrown and catalog is not read |
-| `COMPONENTS.PAGE-14: a collection that is not found is refused, any other failure propagates` | Read grant on `gone`, resolution fails with `collection/not-found` | `requireReadableNewReferences` runs for reference on `r1` | Fails with `pages/invalid-value: r1: no collection gone` |
-| `COMPONENTS.PAGE-14: a collection that is not found is refused, any other failure propagates` | Read grant on `broken`, resolution fails with storage error | `requireReadableNewReferences` runs | Rejects with the storage error |
-| `COMPONENTS.PAGE-14: a reference into '*' is a permission denial` | Administrator holding every permission on `'*'` | Reference into `'*'` is checked | Throws `PermissionDeniedError`, not `permission-check-wildcard-resource` |
-| `COMPONENTS.PAGE-15: the documents of a node are read whole, without the user's permissions` | Stored reference into a collection with a field no grant names | `readReferencedDocuments` runs | Every field of the document is in `fields`, in COLLECTIONS.CATALOG-4 order, with its kind |
-| `COMPONENTS.PAGE-15: each reference answers found, absent, no collection, or the failure` | Four references: found, missing document, `collection/not-found`, read throwing `boom` | `readReferencedDocuments` runs | States are `found`, `absent`, `no-collection`, and `failed` with `boom` |
-| `COMPONENTS.PAGE-15: only the stored references of the node are read` | Target node and a second node of the page with other references | `readReferencedDocuments` runs for the first node | Only the first node's documents are requested |
-| `COMPONENTS.PAGE-15: a damaged stored value references nothing` | A node whose `documentReference` values are `null`, `'corrupted'`, and `[null, 'x', { collection: 1, id: 'a' }, { collection: 'authors', id: '1' }]` | The node's documents are read | Only `authors/1` is read, and nothing rejects |
+| `COMPONENTS.COMPOSITION-14: every collection's read is checked before any collection is resolved` | User reading `gone` but not `secret`, catalog without `gone` | `requireReadableNewReferences` receives references into `gone` then `secret` | Permission denial on `secret` is thrown and catalog is not read |
+| `COMPONENTS.COMPOSITION-14: a collection that is not found is refused, any other failure propagates` | Read grant on `gone`, resolution fails with `collection/not-found` | `requireReadableNewReferences` runs for reference on `r1` | Fails with `pages/invalid-value: r1: no collection gone` |
+| `COMPONENTS.COMPOSITION-14: a collection that is not found is refused, any other failure propagates` | Read grant on `broken`, resolution fails with storage error | `requireReadableNewReferences` runs | Rejects with the storage error |
+| `COMPONENTS.COMPOSITION-14: a reference into '*' is a permission denial` | Administrator holding every permission on `'*'` | Reference into `'*'` is checked | Throws `PermissionDeniedError`, not `permission-check-wildcard-resource` |
+| `COMPONENTS.COMPOSITION-15: the documents of a node are read whole, without the user's permissions` | Stored reference into a collection with a field no grant names | `readReferencedDocuments` runs | Every field of the document is in `fields`, in COLLECTIONS.CATALOG-4 order, with its kind |
+| `COMPONENTS.COMPOSITION-15: each reference answers found, absent, no collection, or the failure` | Four references: found, missing document, `collection/not-found`, read throwing `boom` | `readReferencedDocuments` runs | States are `found`, `absent`, `no-collection`, and `failed` with `boom` |
+| `COMPONENTS.COMPOSITION-15: only the stored references of the node are read` | Target node and a second node of the page with other references | `readReferencedDocuments` runs for the first node | Only the first node's documents are requested |
+| `COMPONENTS.COMPOSITION-15: a damaged stored value references nothing` | A node whose `documentReference` values are `null`, `'corrupted'`, and `[null, 'x', { collection: 1, id: 'a' }, { collection: 'authors', id: '1' }]` | The node's documents are read | Only `authors/1` is read, and nothing rejects |
 
 ### `packages/core/src/lib/script/components/page/pages.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `COMPONENTS.PAGE-14, AGENT.TOOL-11: a node edit refuses a new reference the user cannot read, and writes nothing` | Page and user with `pages:content_edit` and no grant on `articles` | `editUserNode` adds a reference into `articles` | Throws permission denial and stored entry is unchanged |
-| `COMPONENTS.PAGE-14: the checks run row by row, enum before permission` | `enum: ['authors', 'test']` and user reading `authors` only | One edit adds references into `test` and `articles` | Fails with `pages/invalid-value: <uid>: articles is not accepted`, not permission denial |
-| `COMPONENTS.PAGE-13, COMPONENTS.PAGE-15: opening a page does not wait for the referenced documents` | Document read that never settles | Node route `load` runs | Answers with `referencedDocuments` still pending |
-| `COMPONENTS.PAGE-15, COMPONENTS.PAGE-10: a reader with pages:read alone sees the referenced documents whole` | Stored reference into `test` and user holding only `pages:read` and `components:read` | Node route `load` runs and `referencedDocuments` is awaited | Document is `found` with every field it holds |
-| `COMPONENTS.PAGE-16: pickable holds the accepted collections the user can read, in the catalog's order` | Catalog `test`, `authors`, `articles`, attributes with `enum: ['authors', 'gone', 'test']` and no `enum`, and user reading `authors` and `test` | Node route `load` runs | `pickable` is `['test', 'authors']` for both attributes |
+| `COMPONENTS.COMPOSITION-14, AGENT.TOOL-11: a node edit refuses a new reference the user cannot read, and writes nothing` | Page and user with `pages:content_edit` and no grant on `articles` | `editUserNode` adds a reference into `articles` | Throws permission denial and stored entry is unchanged |
+| `COMPONENTS.COMPOSITION-14: the checks run row by row, enum before permission` | `enum: ['authors', 'test']` and user reading `authors` only | One edit adds references into `test` and `articles` | Fails with `pages/invalid-value: <uid>: articles is not accepted`, not permission denial |
+| `COMPONENTS.COMPOSITION-13, COMPONENTS.COMPOSITION-15: opening a page does not wait for the referenced documents` | Document read that never settles | Node route `load` runs | Answers with `referencedDocuments` still pending |
+| `COMPONENTS.COMPOSITION-15, COMPONENTS.COMPOSITION-10: a reader with pages:read alone sees the referenced documents whole` | Stored reference into `test` and user holding only `pages:read` and `components:read` | Node route `load` runs and `referencedDocuments` is awaited | Document is `found` with every field it holds |
+| `COMPONENTS.COMPOSITION-16: pickable holds the accepted collections the user can read, in the catalog's order` | Catalog `test`, `authors`, `articles`, attributes with `enum: ['authors', 'gone', 'test']` and no `enum`, and user reading `authors` and `test` | Node route `load` runs | `pickable` is `['test', 'authors']` for both attributes |
 
 ### `packages/core/src/lib/script/components/page/tree/dependents.server.test.ts` (unit)
 
@@ -447,37 +447,37 @@ Written first, marked `it.fails`, by an agent that has not seen the implementati
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `AGENT.TOOL-17, COMPONENTS.PAGE-14: set_values needs read on the collection of a reference it adds` | Agent with `pages:read`, `pages:content_edit`, and no grant on `articles` | `set_values` adds a reference into `articles` | Fails with permission denial and stored entry is unchanged |
-| `AGENT.TOOL-17, COMPONENTS.PAGE-14: set_values needs read on the collection of a reference it adds` | Agent with `pages:read`, `pages:content_edit`, and read grant on `articles` | `set_values` adds a reference into `articles` | Succeeds |
+| `AGENT.TOOL-17, COMPONENTS.COMPOSITION-14: set_values needs read on the collection of a reference it adds` | Agent with `pages:read`, `pages:content_edit`, and no grant on `articles` | `set_values` adds a reference into `articles` | Fails with permission denial and stored entry is unchanged |
+| `AGENT.TOOL-17, COMPONENTS.COMPOSITION-14: set_values needs read on the collection of a reference it adds` | Agent with `pages:read`, `pages:content_edit`, and read grant on `articles` | `set_values` adds a reference into `articles` | Succeeds |
 
 ### `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/documents.remote.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `COMPONENTS.PAGE-17, COLLECTIONS.DOCUMENT-1, COLLECTIONS.DOCUMENT-2: a picked document is read as the user` | User reading `authors` with grant naming only field `name` | `pickedDocument` reads an `authors` document | `fields` holds `name` alone |
-| `COMPONENTS.PAGE-17, COLLECTIONS.DOCUMENT-1, COLLECTIONS.DOCUMENT-2: a picked document is read as the user` | User not reading `articles` | `pickedDocument` reads an `articles` document | Rejects with permission denial |
-| `COMPONENTS.PAGE-17, COLLECTIONS.DOCUMENT-1, COLLECTIONS.DOCUMENT-2: a picked document is read as the user` | Any user | `pickedDocument` reads from `'*'` | Rejects with permission denial |
-| `COMPONENTS.PAGE-17: a malformed reference is refused with 400` | Arguments `null`, `{}`, empty `collection`, numeric `id`, empty `id` (regression test) | `pickedDocument` runs for each | Each throws 400 `pages/invalid-reference` |
-| `COMPONENTS.PAGE-17: a picked document answers absent, no collection, or the failure` | Missing document, `collection/not-found`, and read throwing `boom` | `pickedDocument` runs for each | States are `absent`, `no-collection`, and `failed` with `boom` |
+| `COMPONENTS.COMPOSITION-17, COLLECTIONS.DOCUMENT-1, COLLECTIONS.DOCUMENT-2: a picked document is read as the user` | User reading `authors` with grant naming only field `name` | `pickedDocument` reads an `authors` document | `fields` holds `name` alone |
+| `COMPONENTS.COMPOSITION-17, COLLECTIONS.DOCUMENT-1, COLLECTIONS.DOCUMENT-2: a picked document is read as the user` | User not reading `articles` | `pickedDocument` reads an `articles` document | Rejects with permission denial |
+| `COMPONENTS.COMPOSITION-17, COLLECTIONS.DOCUMENT-1, COLLECTIONS.DOCUMENT-2: a picked document is read as the user` | Any user | `pickedDocument` reads from `'*'` | Rejects with permission denial |
+| `COMPONENTS.COMPOSITION-17: a malformed reference is refused with 400` | Arguments `null`, `{}`, empty `collection`, numeric `id`, empty `id` (regression test) | `pickedDocument` runs for each | Each throws 400 `pages/invalid-reference` |
+| `COMPONENTS.COMPOSITION-17: a picked document answers absent, no collection, or the failure` | Missing document, `collection/not-found`, and read throwing `boom` | `pickedDocument` runs for each | States are `absent`, `no-collection`, and `failed` with `boom` |
 
 ### `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/DocumentReference.browser.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `COMPONENTS.PAGE-16: one Choose button per accepted collection the user can read, none when it is full` | `pickable: ['a', 'b']`, `maxItems: 2`, values `[]` | Control renders | Shows `Choose from a` and `Choose from b` |
-| `COMPONENTS.PAGE-16: one Choose button per accepted collection the user can read, none when it is full` | `pickable: ['a', 'b']`, `maxItems: 2`, values `[a/1, a/2]` | Control renders | Shows `Choose from a` only |
-| `COMPONENTS.PAGE-16: one Choose button per accepted collection the user can read, none when it is full` | `pickable: ['a', 'b']`, `maxItems: 2`, two references into `c` | Control renders | Shows no Choose buttons |
-| `COMPONENTS.PAGE-16: the picker gets the room left and that collection's ids; the selection replaces that collection's references` | `maxItems: 3`, references `a/1`, `b/2`, `a/3` | `Choose from a` handles `selectionInit`, then `selectionDone` `['4']`, awaiting `selectionKill` | Sends `maxItems: 2` and `['1', '3']`; value becomes `[b/2, a/4]`, calls `pickedDocument({ collection: 'a', id: '4' })`, and shows fields |
-| `COMPONENTS.PAGE-16: the picker gets the room left and that collection's ids; the selection replaces that collection's references` | `maxItems: 3`, references `a/1`, `b/2`, `a/3` | Picker sends empty `selectionDone` and awaits `selectionKill` | Value is unchanged |
-| `COMPONENTS.PAGE-16: the picker gets the room left and that collection's ids; the selection replaces that collection's references` | No `maxItems` set | Picker sends `selectionInit` and awaits `selectionKill` | Answered with `maxItems: 0` |
-| `COMPONENTS.PAGE-16, COLLECTIONS.PICKER-2: a picker opened before its collection lost its room is closed, never given a limit` | `maxItems: 2`, `pickable: ['a', 'b']`, tab for `b` opened (regression test) | `a` fills with two references, then `b`'s tab sends `selectionInit` | Receives `selectionKill` alone, never `selectionInitData` with `maxItems: 0` |
-| `COMPONENTS.PAGE-16: each button has its own selectionId` | Two Choose buttons | Their `href` attributes are compared | Their `selectionId` query values differ |
-| `COMPONENTS.PAGE-17: a reference shows loading, then its document, or a warning` | Pending `referencedDocuments` promise | Before settling | Shows `Loading a/1…` |
-| `COMPONENTS.PAGE-17: a reference shows loading, then its document, or a warning` | Four `ReferencedDocument` states settled | After settling | Shows `cellOf` fields (list as count), monospace `id`, `Document 2 not found in a`, `Collection c no longer exists`, `Could not load a/4: boom` |
-| `COMPONENTS.PAGE-17: a reference picked before the node was shown again shows its document, though it is not saved` | References `a/1`, saved, and `a/2`, picked, with only `a/1` among the stored documents | Control renders | Both documents show, and `pickedDocument` is called for `a/2` alone |
-| `COMPONENTS.PAGE-17: Open opens a new tab, for a reader only; an unaccepted collection is marked` | Reference into `b`, `enum: ['a']`, user reads `b` only | Control renders | `Open <id>` has `target="_blank"` and warning `b is no longer accepted by this attribute` shows |
-| `COMPONENTS.PAGE-17: Open opens a new tab, for a reader only; an unaccepted collection is marked` | Reference into `a`, user does not read `a` | Control renders | Shows no `Open` link |
-| `COMPONENTS.PAGE-17: Remove takes one reference out` | References `a/1`, `b/2`, `a/3` | `Remove a/1` is pressed | Value becomes `[b/2, a/3]` |
+| `COMPONENTS.COMPOSITION-16: one Choose button per accepted collection the user can read, none when it is full` | `pickable: ['a', 'b']`, `maxItems: 2`, values `[]` | Control renders | Shows `Choose from a` and `Choose from b` |
+| `COMPONENTS.COMPOSITION-16: one Choose button per accepted collection the user can read, none when it is full` | `pickable: ['a', 'b']`, `maxItems: 2`, values `[a/1, a/2]` | Control renders | Shows `Choose from a` only |
+| `COMPONENTS.COMPOSITION-16: one Choose button per accepted collection the user can read, none when it is full` | `pickable: ['a', 'b']`, `maxItems: 2`, two references into `c` | Control renders | Shows no Choose buttons |
+| `COMPONENTS.COMPOSITION-16: the picker gets the room left and that collection's ids; the selection replaces that collection's references` | `maxItems: 3`, references `a/1`, `b/2`, `a/3` | `Choose from a` handles `selectionInit`, then `selectionDone` `['4']`, awaiting `selectionKill` | Sends `maxItems: 2` and `['1', '3']`; value becomes `[b/2, a/4]`, calls `pickedDocument({ collection: 'a', id: '4' })`, and shows fields |
+| `COMPONENTS.COMPOSITION-16: the picker gets the room left and that collection's ids; the selection replaces that collection's references` | `maxItems: 3`, references `a/1`, `b/2`, `a/3` | Picker sends empty `selectionDone` and awaits `selectionKill` | Value is unchanged |
+| `COMPONENTS.COMPOSITION-16: the picker gets the room left and that collection's ids; the selection replaces that collection's references` | No `maxItems` set | Picker sends `selectionInit` and awaits `selectionKill` | Answered with `maxItems: 0` |
+| `COMPONENTS.COMPOSITION-16, COLLECTIONS.PICKER-2: a picker opened before its collection lost its room is closed, never given a limit` | `maxItems: 2`, `pickable: ['a', 'b']`, tab for `b` opened (regression test) | `a` fills with two references, then `b`'s tab sends `selectionInit` | Receives `selectionKill` alone, never `selectionInitData` with `maxItems: 0` |
+| `COMPONENTS.COMPOSITION-16: each button has its own selectionId` | Two Choose buttons | Their `href` attributes are compared | Their `selectionId` query values differ |
+| `COMPONENTS.COMPOSITION-17: a reference shows loading, then its document, or a warning` | Pending `referencedDocuments` promise | Before settling | Shows `Loading a/1…` |
+| `COMPONENTS.COMPOSITION-17: a reference shows loading, then its document, or a warning` | Four `ReferencedDocument` states settled | After settling | Shows `cellOf` fields (list as count), monospace `id`, `Document 2 not found in a`, `Collection c no longer exists`, `Could not load a/4: boom` |
+| `COMPONENTS.COMPOSITION-17: a reference picked before the node was shown again shows its document, though it is not saved` | References `a/1`, saved, and `a/2`, picked, with only `a/1` among the stored documents | Control renders | Both documents show, and `pickedDocument` is called for `a/2` alone |
+| `COMPONENTS.COMPOSITION-17: Open opens a new tab, for a reader only; an unaccepted collection is marked` | Reference into `b`, `enum: ['a']`, user reads `b` only | Control renders | `Open <id>` has `target="_blank"` and warning `b is no longer accepted by this attribute` shows |
+| `COMPONENTS.COMPOSITION-17: Open opens a new tab, for a reader only; an unaccepted collection is marked` | Reference into `a`, user does not read `a` | Control renders | Shows no `Open` link |
+| `COMPONENTS.COMPOSITION-17: Remove takes one reference out` | References `a/1`, `b/2`, `a/3` | `Remove a/1` is pressed | Value becomes `[b/2, a/3]` |
 
 ### `packages/core/src/routes/(admin)/components/registrar/[componentId]/Editor/DocumentReference.browser.test.ts` (unit)
 
@@ -501,10 +501,10 @@ Written first, marked `it.fails`, by an agent that has not seen the implementati
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `COMPONENTS.J-5d, COMPONENTS.PAGE-16, COMPONENTS.PAGE-14, COMPONENTS.PAGE-17, COMPONENTS.TREE-5: a user picks documents, saves, and builds` | Page of published component accepting `authors` and `articles`, with one document each | User picks `authors` document in second tab | Its fields show before saving, read as the user |
-| `COMPONENTS.J-5d, COMPONENTS.PAGE-16, COMPONENTS.PAGE-14, COMPONENTS.PAGE-17, COMPONENTS.TREE-5: a user picks documents, saves, and builds` | Same page after saving `authors` pick | User picks `articles` document, saves, and builds | Node shows both documents' fields; tree value holds both references in order |
-| `COMPONENTS.PAGE-14: a new reference the user cannot read is refused with 403` | `e2e-erin` (`PageEditor`: read on `authors` only) and own page with no `articles` reference | Form action adds a reference into `articles` | Answers 403 and entry is unchanged |
-| `COMPONENTS.PAGE-17: a deleted document shows a warning` | Saved reference whose document is then deleted | Node opens | Shows `Document <id> not found in authors` |
+| `COMPONENTS.J-5d, COMPONENTS.COMPOSITION-16, COMPONENTS.COMPOSITION-14, COMPONENTS.COMPOSITION-17, COMPONENTS.TREE-5: a user picks documents, saves, and builds` | Page of published component accepting `authors` and `articles`, with one document each | User picks `authors` document in second tab | Its fields show before saving, read as the user |
+| `COMPONENTS.J-5d, COMPONENTS.COMPOSITION-16, COMPONENTS.COMPOSITION-14, COMPONENTS.COMPOSITION-17, COMPONENTS.TREE-5: a user picks documents, saves, and builds` | Same page after saving `authors` pick | User picks `articles` document, saves, and builds | Node shows both documents' fields; tree value holds both references in order |
+| `COMPONENTS.COMPOSITION-14: a new reference the user cannot read is refused with 403` | `e2e-erin` (`PageEditor`: read on `authors` only) and own page with no `articles` reference | Form action adds a reference into `articles` | Answers 403 and entry is unchanged |
+| `COMPONENTS.COMPOSITION-17: a deleted document shows a warning` | Saved reference whose document is then deleted | Node opens | Shows `Document <id> not found in authors` |
 
 ### `packages/language-adapter-ts/src/emit.test.ts` (unit)
 

@@ -6,7 +6,7 @@ import { digest, type JsonValue } from './canonical'
 const hex = (bytes: Uint8Array): string => [...bytes].map(b => b.toString(16).padStart(2, '0')).join('')
 
 const algorithm = getAlgorithm(SUBORDINATE_ALGORITHM)
-const payload: JsonValue = { roles: { Editor: [{ permission: 'pages:publish', resource: '*' }] } }
+const payload: JsonValue = { roles: { Editor: [{ permission: 'compositions:publish', resource: '*' }] } }
 
 let keypair: Keypair
 let stranger: Keypair
@@ -233,7 +233,7 @@ describe('document types', () => {
 
 describe('the activity entry', () => {
   it('SIGNING.ENVELOPE-1, ACTIVITY.LOG-1: genoacms.activityEntry.v1 signs and verifies', () => {
-    const entry: JsonValue = { at: 1, actor: { kind: 'agent', subject: 'agent:a', address: 'unknown' }, action: 'page.build', target: { page: 'home' }, outcome: 'succeeded' }
+    const entry: JsonValue = { at: 1, actor: { kind: 'agent', subject: 'agent:a', address: 'unknown' }, action: 'composition.build', target: { composition: 'home' }, outcome: 'succeeded' }
 
     const signed = sign('genoacms.activityEntry.v1', entry, key)
 

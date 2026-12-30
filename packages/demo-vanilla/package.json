@@ -2,7 +2,7 @@
   "name": "@genoacms/demo-vanilla",
   "version": "0.0.4",
   "private": true,
-  "description": "A plain JavaScript consumer rendering a GenoaCMS page through @genoacms/sdk",
+  "description": "A plain JavaScript consumer rendering a GenoaCMS composition through @genoacms/sdk",
   "type": "module",
   "scripts": {
     "dev": "pnpm --filter \"@genoacms/demo-vanilla^...\" run build && vite",

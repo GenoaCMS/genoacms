@@ -381,7 +381,7 @@ describe('Tier-1 role declarations', () => {
     // Declarations are merged when authorization is read, not persisted. Writing
     // them would leave a copy behind that survived deleting the declaration — and revoking access
     // by deleting a line from genoa.config is the behavior that depends on this.
-    declaredRoles.value = { Editor: [{ permission: 'pages:content_edit', resource: '*' }] }
+    declaredRoles.value = { Editor: [{ permission: 'compositions:content_edit', resource: '*' }] }
     await runBootstrap()
     expect(rolesPayload()).toEqual({})
   }, 30_000)
@@ -389,7 +389,7 @@ describe('Tier-1 role declarations', () => {
   it('are in effect anyway, because resolution merges them', async () => {
     // The other direction: absent from storage must not mean absent from authority, or the
     // declaration would be decorative.
-    declaredRoles.value = { Editor: [{ permission: 'pages:content_edit', resource: '*' }] }
+    declaredRoles.value = { Editor: [{ permission: 'compositions:content_edit', resource: '*' }] }
     await runBootstrap()
 
     const { loadAuthorizationSource } = await import('./authorization/resolution.server')
@@ -401,7 +401,7 @@ describe('Tier-1 role declarations', () => {
   }, 30_000)
 
   it('signs the empty manifest it creates like any other', async () => {
-    declaredRoles.value = { Editor: [{ permission: 'pages:publish', resource: '*' }] }
+    declaredRoles.value = { Editor: [{ permission: 'compositions:publish', resource: '*' }] }
     await runBootstrap()
     const stored = JSON.parse(objects.get(rolesPath) as string)
     expect(stored.type).toBe('genoacms.roles.v1')
@@ -426,21 +426,21 @@ describe('Tier-1 role declarations', () => {
     // Declarations and stored roles coexist: Tier 1 is a floor, not a ceiling. The rewrite has to
     // be properly signed — an edited payload would simply be rejected, which would make this pass
     // for the wrong reason.
-    declaredRoles.value = { Editor: [{ permission: 'pages:publish', resource: '*' }] }
+    declaredRoles.value = { Editor: [{ permission: 'compositions:publish', resource: '*' }] }
     await runBootstrap()
-    await rewriteRolesValidly({ Runtime: [{ permission: 'pages:delete', resource: '*' }] })
+    await rewriteRolesValidly({ Runtime: [{ permission: 'compositions:delete', resource: '*' }] })
 
     vi.resetModules()
     await runBootstrap()
 
     expect(JSON.parse(objects.get(rolesPath) as string).payload.roles)
-      .toEqual({ Runtime: [{ permission: 'pages:delete', resource: '*' }] })
+      .toEqual({ Runtime: [{ permission: 'compositions:delete', resource: '*' }] })
   }, 30_000)
 
   it('does not reseed configured roles when a manifest is rejected', async () => {
     // Replacement is recovery and must grant nothing. Restoring configured roles at the moment
     // tampering is detected would hand back permissions exactly when least should be assumed.
-    declaredRoles.value = { Editor: [{ permission: 'pages:publish', resource: '*' }] }
+    declaredRoles.value = { Editor: [{ permission: 'compositions:publish', resource: '*' }] }
     await runBootstrap()
 
     const tampered = JSON.parse(objects.get(rolesPath) as string)

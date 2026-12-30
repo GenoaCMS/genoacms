@@ -589,3 +589,32 @@ describe('import hygiene', () => {
     }
   })
 })
+
+const platformsOf = (host: object, language: string): unknown =>
+  (host as { platformsOf: (language: string) => unknown }).platformsOf(language)
+
+function compilingFor (platforms: string[]): RuntimeManifest {
+  const base = multilingual([TYPESCRIPT])
+  const record = { ...declaring('typescript', 'mem/language/runtime'), platforms }
+  return { ...base, adapters: { ...base.adapters, 'mem/language': record as AdapterRecord } }
+}
+
+const unloadable = () => vi.fn(async (specifier: string): Promise<never> => { throw new Error(`${specifier} must not be loaded`) })
+
+describe('the platforms of a language', () => {
+  it('HOST.SERVICE-10: the platforms of a language are read without constructing its adapter', () => {
+    const load = unloadable()
+    const host = createHost({ manifest: compilingFor(['wasm', 'web-esmodule']), load })
+
+    expect(platformsOf(host, 'typescript')).toEqual(['wasm', 'web-esmodule'])
+    expect(load).not.toHaveBeenCalled()
+  })
+
+  it('HOST.SERVICE-10: the platforms of a language that is not configured', () => {
+    const host = createHost({ manifest: compilingFor(['web-esmodule']), load: unloadable() })
+
+    expect(() => platformsOf(host, 'kotlin')).toThrow(
+      "language/not-configured: No language adapter is configured for 'kotlin'. Configured languages: typescript."
+    )
+  })
+})

@@ -4,7 +4,7 @@ import type { Parsed } from './requests'
 const OTHER_RUNTIME = 'other-language/runtime'
 
 const languageRecord = (language: string, runtime: string): Parsed =>
-  ({ kind: 'language', language, runtime, secretOptions: {}, developmentOnly: false, package: runtime, version: '1.0.0' })
+  ({ kind: 'language', language, platforms: ['web-esmodule'], runtime, secretOptions: {}, developmentOnly: false, package: runtime, version: '1.0.0' })
 
 const twoLanguages = (): Parsed => ({
   version: 1,
@@ -42,7 +42,7 @@ function withSecondLanguage (configured: Host, load: RuntimeLoader, asked: strin
   return new Proxy(configured, {
     get: (target, key) => {
       if (key === 'language') return language
-      return boundMember(key === 'languages' ? both : target, key)
+      return boundMember(key === 'languages' || key === 'platformsOf' ? both : target, key)
     }
   })
 }

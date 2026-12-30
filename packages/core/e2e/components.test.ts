@@ -1,12 +1,14 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
 import { randomBytes } from 'node:crypto'
 import type { Locator, Page } from 'playwright'
+import { parse as parseFlatted } from 'flatted'
 import { startServer, type RunningServer, type User } from './server'
 import runtime from '@genoacms/adapter-gcp/storage/runtime'
 import { enabled, removeInstance } from './bucket'
 import { launchBrowser, closeBrowser, signedInSession, visit, hydrated, type Session } from './browser'
 import { attributeTypeLabel } from '../src/lib/components/components/utils'
 import type { AttributeType } from '../src/lib/script/components/componentHeader/component/types'
+import { encodeValues, instantiate } from '../../language-adapter-ts/testing/runModule'
 
 const password = (): string => randomBytes(18).toString('base64url')
 const run = randomBytes(4).toString('hex')
@@ -67,6 +69,26 @@ async function registerDynamic (page: Page, name: string): Promise<string> {
   const uid = await register(page, name, 'Code it here')
   await shown(page.getByText(`Component: ${name}`))
   return uid
+}
+
+async function registerFor (page: Page, name: string, platforms: string[]): Promise<string> {
+  await visit(page, '/components/registrar')
+  await page.getByRole('button', { name: 'Register component' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Register a new component' })
+  await dialog.getByLabel('Component name:').fill(name)
+  await dialog.getByRole('radio', { name: 'Code it here' }).check()
+  await chooseTypeScript(dialog)
+  for (const platform of platforms) await dialog.getByRole('checkbox', { name: platform, exact: true }).check()
+  if (!platforms.includes('web-esmodule')) await dialog.getByRole('checkbox', { name: 'web-esmodule', exact: true }).uncheck()
+  await dialog.getByRole('button', { name: 'Create' }).click()
+  await page.waitForURL(/\/components\/registrar\/[^/]+$/, { timeout: SLOW_MS })
+  return new URL(page.url()).pathname.split('/').pop() ?? ''
+}
+
+async function publishedBuilds (uid: string): Promise<{ builds: unknown, executables: Array<{ platform: string, executableCode: string }> }> {
+  const pointer = await storedFlatted<{ publicationId: string, builds: unknown }>(`.genoacms/components/publications/${uid}.json`)
+  const publication = JSON.parse(await storedText(`.genoacms/components/public/${uid}/${pointer.publicationId}.json`)) as { payload: { executables: Array<{ platform: string, executableCode: string }> } }
+  return { builds: pointer.builds, executables: publication.payload.executables }
 }
 
 async function rename (page: Page, to: string): Promise<void> {
@@ -130,6 +152,16 @@ async function storedHeader (uid: string): Promise<{ attributes: Record<string, 
   for await (const chunk of object.data as AsyncIterable<Buffer>) chunks.push(Buffer.from(chunk))
   return JSON.parse(Buffer.concat(chunks).toString('utf8')) as { attributes: Record<string, unknown> }
 }
+
+async function storedText (name: string): Promise<string> {
+  const storage = await runtime.create({ projectId: PROJECT }, { name: 'e2e', resources: [BUCKET] })
+  const object = await storage.getObject({ bucket: BUCKET, name })
+  const chunks: Buffer[] = []
+  for await (const chunk of object.data as AsyncIterable<Buffer>) chunks.push(Buffer.from(chunk))
+  return Buffer.concat(chunks).toString('utf8')
+}
+
+const storedFlatted = async <T>(name: string): Promise<T> => parseFlatted(await storedText(name)) as T
 
 async function selectNamed (page: Page, names: string[]): Promise<void> {
   const boxes = page.locator(names.map(name => `button[aria-label="select-${name}"]`).join(', '))
@@ -627,6 +659,70 @@ describe.skipIf(!enabled).sequential('the component remote forms through the run
     await reported(page, /line \d+/)
     expect(await page.getByText('Component published').count()).toBe(0)
     expect(await publishedObjects(uid)).toStrictEqual([])
+  })
+
+  it('COMPONENTS.CODE-7, COMPONENTS.PUBLICATION-8: a component is published with one build, bound to the web', async () => {
+    const { page } = session
+    const uid = await registerDynamic(page, `E2ETargets${run}`)
+    await writeBody(page, uid, "return dom.text('targets')")
+    await saveBody(page)
+    await visit(page, `/components/registrar/${uid}`)
+    await publishRegistered(page)
+    await reported(page, 'Component published')
+
+    const definition = await storedFlatted<{ targets: Record<string, unknown> }>(`.genoacms/components/dynamic/${uid}/data.json`)
+    const pointer = await storedFlatted<{ publicationId: string, builds: unknown }>(`.genoacms/components/publications/${uid}.json`)
+    const publication = JSON.parse(await storedText(`.genoacms/components/public/${uid}/${pointer.publicationId}.json`)) as { payload: { executables: unknown[] } }
+
+    expect(Object.keys(definition.targets)).toEqual(['web-esmodule'])
+    expect(publication.payload.executables).toEqual([expect.objectContaining({ platform: 'web-esmodule', encoding: 'text', platformBound: true })])
+    expect(pointer.builds).toEqual([{ platform: 'web-esmodule', platformBound: true }])
+    expect(pageErrors).toStrictEqual([])
+  })
+
+  it('COMPONENTS.J-2d, COMPONENTS.CODE-7, COMPONENTS.PUBLICATION-8: an author adds a target', async () => {
+    const { page } = session
+    const uid = await registerDynamic(page, `E2EAdded${run}`)
+    await writeBody(page, uid, "return dom.text('added')")
+    await saveBody(page)
+
+    await page.getByRole('button', { name: /\bwasm\b/ }).click({ timeout: SLOW_MS })
+    await page.waitForURL(url => url.searchParams.get('target') === 'wasm', { timeout: SLOW_MS })
+    await shown(page.getByText('): Uint8Array {'))
+    await writeAndSave(page, 'return passthrough')
+    await visit(page, `/components/registrar/${uid}`)
+    await publishRegistered(page)
+    await reported(page, 'Component published')
+
+    const { builds, executables } = await publishedBuilds(uid)
+    expect(builds).toEqual([{ platform: 'web-esmodule', platformBound: true }, { platform: 'wasm', platformBound: false }])
+    expect(executables).toEqual([
+      expect.objectContaining({ platform: 'web-esmodule', encoding: 'text', platformBound: true }),
+      expect.objectContaining({ platform: 'wasm', encoding: 'base64', platformBound: false })
+    ])
+    const module = await instantiate(Buffer.from(executables[1].executableCode, 'base64'))
+    expect(module.call(encodeValues([], new Uint8Array([1, 2, 3])))).toEqual({ stopped: false, result: new Uint8Array([1, 2, 3]) })
+    expect(pageErrors).toStrictEqual([])
+  })
+
+  it('WASM.J-1a, WASM.SOURCE-2: an author writes a skin, first with a mistake', async () => {
+    const { page } = session
+    const uid = await registerFor(page, `E2ESkin${run}`, ['wasm'])
+    await writeBody(page, uid, 'const size: any = 16\nreturn new Uint8Array(size)')
+    await saveBody(page)
+    await visit(page, `/components/registrar/${uid}`)
+    await publishRegistered(page)
+
+    await reported(page, /Cannot find name 'any'\. \(line 1, column 13\)/)
+    expect(await publishedObjects(uid)).toStrictEqual([])
+
+    await writeBody(page, uid, 'const size = 16\nreturn new Uint8Array(size)')
+    await saveBody(page)
+    await visit(page, `/components/registrar/${uid}`)
+    await publishRegistered(page)
+
+    await reported(page, 'Component published')
+    expect(pageErrors).toStrictEqual([])
   })
 
   it('COMPONENTS.CATALOG-6: a name no source file could declare is accepted', async () => {

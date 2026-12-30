@@ -23,30 +23,30 @@ afterEach(() => {
 
 describe('a single permission', () => {
   it('permits what is held and hides what is not', () => {
-    const context = contextWith([instance('pages:read')])
+    const context = contextWith([instance('compositions:read')])
 
-    expect(isPermitted(context, 'pages:read')).toBe(true)
-    expect(isPermitted(context, 'pages:publish')).toBe(false)
+    expect(isPermitted(context, 'compositions:read')).toBe(true)
+    expect(isPermitted(context, 'compositions:publish')).toBe(false)
   })
 
   it('hides everything from a principal with no grants', () => {
     // The same default deny the service layer applies, so an unprivileged interface is empty
     // rather than full of controls that refuse.
-    expect(isPermitted(contextWith([]), 'pages:read')).toBe(false)
+    expect(isPermitted(contextWith([]), 'compositions:read')).toBe(false)
   })
 })
 
 describe('several permissions', () => {
-  const both: Permission[] = ['pages:content_edit', 'pages:publish']
+  const both: Permission[] = ['compositions:content_edit', 'compositions:publish']
 
   it('demands all of them, not any of them', () => {
     // Publishing calls requirePermission twice. Offering the control on the weaker of the two
     // would show a button that is certain to be refused.
-    expect(isPermitted(contextWith([instance('pages:content_edit')]), both)).toBe(false)
-    expect(isPermitted(contextWith([instance('pages:publish')]), both)).toBe(false)
+    expect(isPermitted(contextWith([instance('compositions:content_edit')]), both)).toBe(false)
+    expect(isPermitted(contextWith([instance('compositions:publish')]), both)).toBe(false)
 
     expect(isPermitted(
-      contextWith([instance('pages:content_edit'), instance('pages:publish')]),
+      contextWith([instance('compositions:content_edit'), instance('compositions:publish')]),
       both
     )).toBe(true)
   })
@@ -61,7 +61,7 @@ describe('anyOf', () => {
   })
 
   it('still hides it from a principal holding neither', () => {
-    expect(isPermitted(contextWith([instance('pages:read')]), { anyOf: configuration })).toBe(false)
+    expect(isPermitted(contextWith([instance('compositions:read')]), { anyOf: configuration })).toBe(false)
   })
 
   it('does not change what a bare list means', () => {
@@ -101,7 +101,7 @@ describe('the wildcard grant', () => {
     const admin = contextWith([{ permission: WILDCARD, resource: WILDCARD }])
 
     expect(isPermitted(admin, 'config:roles:manage')).toBe(true)
-    expect(isPermitted(admin, ['pages:content_edit', 'pages:publish'])).toBe(true)
+    expect(isPermitted(admin, ['compositions:content_edit', 'compositions:publish'])).toBe(true)
     expect(isPermitted(admin, 'storage:bucket:delete', 'any-bucket')).toBe(true)
   })
 })

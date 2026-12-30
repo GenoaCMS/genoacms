@@ -95,7 +95,7 @@ function selectsPermission (grant: Grant, permission: Permission): boolean {
  * match would silently over-grant, both handled explicitly here:
  *
  * 1. A grant naming a concrete resource — every permission over the `products` collection — must
- *    not confer an instance-wide permission such as `pages:publish`, which is not scoped to
+ *    not confer an instance-wide permission such as `compositions:publish`, which is not scoped to
  *    `products` or to anything else.
  * 2. That same grant must not confer a *bucket* permission over a bucket that happens to share
  *    the name `products`. The kind must match, not only the id.

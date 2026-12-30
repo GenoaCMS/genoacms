@@ -8,8 +8,8 @@ import {
   uploadInternalObjectJSON
 } from '#lib/script/storage/storage.server.js'
 import { requireCurrent, writeConditionally } from '#lib/script/components/conflict.js'
-import { sendPageEvent, type DeliveryOutcome } from './delivery.server'
-import type { PageEventBody } from './event'
+import { sendCompositionEvent, type DeliveryOutcome } from './delivery.server'
+import type { CompositionEventBody } from './event'
 
 const deliveryRecordsPath = '.genoacms/webhooks/deliveries/'
 const deliveryRecordPath = (deliveryId: string): string => `${deliveryRecordsPath}${deliveryId}.json`
@@ -36,7 +36,7 @@ const unreadableDelivery = (deliveryId: string): WebhookError =>
 
 interface DeliveryRecord {
   deliveryId: string
-  event: PageEventBody
+  event: CompositionEventBody
   createdAt: string
   outstanding: Array<{ url: string, reason: string, at: string }>
 }
@@ -56,8 +56,8 @@ const isInstant = (value: unknown): boolean =>
   typeof value === 'string' && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString() === value
 
 const isRecordedEvent = (value: unknown): boolean =>
-  hasExactly(value, ['event', 'page', 'treeDigest']) && value.event === 'page.built' &&
-  typeof value.page === 'string' && value.page !== '' &&
+  hasExactly(value, ['event', 'composition', 'treeDigest']) && value.event === 'composition.built' &&
+  typeof value.composition === 'string' && value.composition !== '' &&
   typeof value.treeDigest === 'string' && TREE_DIGEST.test(value.treeDigest)
 
 const isOutstanding = (value: unknown): boolean =>
@@ -92,7 +92,7 @@ function parseRecordText (text: string, deliveryId: string): DeliveryRecord | un
 }
 
 /** WEBHOOKS.DELIVERY-2: writes the record, only if none of its name exists, every URL `pending`. */
-async function writePendingRecord (deliveryId: string, event: PageEventBody, urls: string[], now: Date = new Date()): Promise<DeliveryRecord> {
+async function writePendingRecord (deliveryId: string, event: CompositionEventBody, urls: string[], now: Date = new Date()): Promise<DeliveryRecord> {
   const createdAt = now.toISOString()
   const outstanding = [...new Set(urls)].map(url => ({ url, reason: 'pending', at: createdAt }))
   const record: DeliveryRecord = { deliveryId, event, createdAt, outstanding }
@@ -205,7 +205,7 @@ async function resendDelivery (deliveryId: string): Promise<DeliveryOutcome> {
   if (!isDeliveryId(deliveryId)) throw noSuchDelivery(deliveryId)
   const read = await readForResend(deliveryId)
   const urls = read.record.outstanding.map(entry => entry.url)
-  const outcome = await sendPageEvent(read.record.event, deliveryId, urls)
+  const outcome = await sendCompositionEvent(read.record.event, deliveryId, urls)
   if (outcome.failed.length === 0) await deleteUnchangedRecord(deliveryId, read.version)
   else await keepFailures(read, outcome.failed)
   return outcome

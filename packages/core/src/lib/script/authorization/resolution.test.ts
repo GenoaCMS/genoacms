@@ -7,8 +7,8 @@ import type { AuthContext } from './context'
 import type { Role } from './roles'
 import type { UserRecord } from './manifests'
 
-const editor: Role = { name: 'Editor', grants: [{ permission: 'pages:content_edit', resource: WILDCARD }] }
-const publisher: Role = { name: 'Publisher', grants: [{ permission: 'pages:publish', resource: WILDCARD }] }
+const editor: Role = { name: 'Editor', grants: [{ permission: 'compositions:content_edit', resource: WILDCARD }] }
+const publisher: Role = { name: 'Publisher', grants: [{ permission: 'compositions:publish', resource: WILDCARD }] }
 /** What a Tier-1 declaration provisions in place of the former seed administrator. */
 const admin: Role = { name: 'Administrator', grants: [{ permission: WILDCARD, resource: WILDCARD }] }
 
@@ -47,20 +47,20 @@ describe('resolving a known user', () => {
 
   it('grants the permissions of the roles it holds', () => {
     const { context } = resolveSubject('subject-1', source)
-    expect(hasPermission(context, 'pages:content_edit')).toBe(true)
+    expect(hasPermission(context, 'compositions:content_edit')).toBe(true)
   })
 
   it('grants nothing beyond them', () => {
     const { context } = resolveSubject('subject-1', source)
-    expect(hasPermission(context, 'pages:publish')).toBe(false)
+    expect(hasPermission(context, 'compositions:publish')).toBe(false)
     expect(hasPermission(context, 'config:roles:manage')).toBe(false)
   })
 
   it('unions several roles', () => {
     const both = available([editor, publisher], [user('subject-1', ['Editor', 'Publisher'])])
     const { context } = resolveSubject('subject-1', both)
-    expect(hasPermission(context, 'pages:content_edit')).toBe(true)
-    expect(hasPermission(context, 'pages:publish')).toBe(true)
+    expect(hasPermission(context, 'compositions:content_edit')).toBe(true)
+    expect(hasPermission(context, 'compositions:publish')).toBe(true)
   })
 
   it('is known, and reports nothing', () => {
@@ -82,7 +82,7 @@ describe('a dangling role reference', () => {
 
   it('keeps the roles that do resolve', () => {
     const { context } = resolveSubject('subject-1', source)
-    expect(hasPermission(context, 'pages:content_edit')).toBe(true)
+    expect(hasPermission(context, 'compositions:content_edit')).toBe(true)
   })
 
   it('contributes no grants of its own', () => {

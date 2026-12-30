@@ -1,7 +1,7 @@
 import { applyAction } from '$app/forms'
 import { invalidateAll } from '$app/navigation'
 import { toastError } from '#lib/script/alert.svelte.js'
-import { clearSubtreeClipboard } from '#lib/script/components/page/clipboard.js'
+import { clearSubtreeClipboard } from '#lib/script/components/composition/clipboard.js'
 import { refusalMessage } from '../refusalMessage'
 import type { SubmitFunction } from '$app/forms'
 

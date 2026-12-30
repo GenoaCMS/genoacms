@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { renderResolved } from './render.js'
 import { hoistGenoa } from '../index.js'
-import { renderTree, prebuiltNode, pageOf } from '../../test/pages.js'
+import { renderTree, prebuiltNode, dynamicNode, builtFor, compositionOf } from '../../test/compositions.js'
+import { handModule, base64Of, wasmNode, DEFAULT_CEILINGS } from '../../test/wasmModules.js'
 import { bridgeCallerNode } from '../../test/bridgeComponent.js'
 import type { Verifier } from '../verify/client.js'
-import type { ReadablePageNode } from '../verify/pageTree.js'
+import type { ReadableCompositionNode } from '../verify/compositionTree.js'
 import { JSDOM } from 'jsdom'
 
 /**
@@ -15,11 +16,11 @@ import { JSDOM } from 'jsdom'
  * out to be wrong.
  *
  * **The property these are organized around is the failure split.** A fault in the *documents* fails
- * the whole page, because the plausible tampering leaves something that looks entirely ordinary and
+ * the whole composition, because the plausible tampering leaves something that looks entirely ordinary and
  * rendering the rest would be rendering whatever was written to the bucket. A fault in the *code*
  * fails one node, because an author's bug is not grounds for failing a request. Nearly half of what
  * follows exists to pin down which side of that line each fault falls on, since a renderer that got
- * it backwards would look correct on every page where nothing is wrong.
+ * it backwards would look correct on every composition where nothing is wrong.
  *
  * No DOM is used. The SDK builds no nodes — components do — so a node here is anything shaped like
  * one, which is also exactly what the renderer checks for and why it checks that way.
@@ -56,18 +57,18 @@ const publicationOf = (
     attributeOrder: attributes.map(one => one.reference),
     ...(over.code === undefined
       ? {}
-      : { executables: [{ platform: 'web-esmodule', executableCode: over.code, compiledAt: 0, ceilings: { maxFuel: 1000000, maxDepth: 100, maxAllocation: 10000000 } }] })
+      : { executables: [{ platform: 'web-esmodule', executableCode: over.code, encoding: 'text', platformBound: true, compiledAt: 0, ceilings: { maxFuel: 1000000, maxDepth: 100, maxAllocation: 10000000 } }] })
   }
 }
 
-const node = (over: Partial<ReadablePageNode> = {}): ReadablePageNode => ({
+const node = (over: Partial<ReadableCompositionNode> = {}): ReadableCompositionNode => ({
   component: 'Hero',
   type: 'prebuilt',
   uid: 'component-1',
   publicationId: 'publication-1',
   data: {},
   ...over
-} as ReadablePageNode)
+} as ReadableCompositionNode)
 
 /** What the verifier answers for each pin, and how many times it was asked. */
 let answers: Map<string, unknown>
@@ -105,9 +106,9 @@ describe('rendering a node', () => {
   })
 
   it('SDK.RENDER-1: resolves a prebuilt component by the name the publication carries', async () => {
-    // Not by the node's, which holds whatever the component was called when the *page* was built. A
+    // Not by the node's, which holds whatever the component was called when the *composition* was built. A
     // publication is immutable, so the name it was released under is the stable one — renaming a
-    // component between publishing it and building a page makes the two differ legitimately.
+    // component between publishing it and building a composition makes the two differ legitimately.
     published(publicationOf({ name: 'Hero' }))
 
     const rendered = await renderTree(
@@ -129,9 +130,9 @@ describe('rendering a node', () => {
 })
 
 describe('passing values to parameters', () => {
-  it('SDK.RENDER-1: passes them in the publication\'s order, not the page\'s', async () => {
+  it('SDK.RENDER-1: passes them in the publication\'s order, not the composition\'s', async () => {
     // **The property the resolution seam exists for.** A component's attributes are positional and a node's data is
-    // keyed, so the order has to come from the signed publication. Written with the page's keys in
+    // keyed, so the order has to come from the signed publication. Written with the composition's keys in
     // the opposite order, so a renderer reading `data` would pass them the wrong way round and this
     // would fail.
     published(publicationOf({
@@ -149,7 +150,7 @@ describe('passing values to parameters', () => {
   })
 
   it('SDK.RENDER-1: looks a value up by the attribute\'s name and finds it through the uid', async () => {
-    // The join this whole path rests on: the order is uids, the page's keys are names, and the
+    // The join this whole path rests on: the order is uids, the composition's keys are names, and the
     // publication's attributes are what connects them.
     published(publicationOf({ attributes: [{ reference: 'ref-9f2c', name: 'heading', title: 'Heading' }] }))
     let received: unknown[] = []
@@ -177,8 +178,8 @@ describe('passing values to parameters', () => {
     expect(received).toEqual([{ links: ['https://example.com'] }])
   })
 
-  it('SDK.RENDER-1: refuses a page holding no value for a parameter', async () => {
-    // The page and the publication it pinned were written from one description, so a gap means one
+  it('SDK.RENDER-1: refuses a composition holding no value for a parameter', async () => {
+    // The composition and the publication it pinned were written from one description, so a gap means one
     // of the two has been changed since. Calling anyway would leave the parameter undefined with
     // nothing to say which of the two documents is wrong.
     published(publicationOf({ attributes: [{ reference: 'a1', name: 'heading', title: 'Heading' }] }))
@@ -192,8 +193,8 @@ describe('passing values to parameters', () => {
   })
 
   it('SDK.RENDER-1: refuses a publication whose attributes share a name', async () => {
-    // The CMS refuses to save one, but publications are immutable and a page pins one — a release
-    // made before that rule existed is still out there and still verifies. The page would store one
+    // The CMS refuses to save one, but publications are immutable and a composition pins one — a release
+    // made before that rule existed is still out there and still verifies. The composition would store one
     // value where two belong.
     published(publicationOf({
       attributes: [{ reference: 'a1', name: 'heading', title: 'Heading' }, { reference: 'a2', name: 'subheading', title: 'Heading' }]
@@ -227,10 +228,10 @@ describe('slots', () => {
     }))
   }
 
-  const parent = (...children: ReadablePageNode[]): ReadablePageNode =>
+  const parent = (...children: ReadableCompositionNode[]): ReadableCompositionNode =>
     node({ data: { Body: children } as never })
 
-  const child = (): ReadablePageNode =>
+  const child = (): ReadableCompositionNode =>
     node({ component: 'Card', uid: 'component-2', publicationId: 'publication-2' })
 
   it('SDK.RENDER-1: hands a component its children already rendered', async () => {
@@ -248,7 +249,7 @@ describe('slots', () => {
     expect(received).toEqual([{ body: [card] }])
   })
 
-  it('SDK.RENDER-1: keeps the children in the order the page holds them', async () => {
+  it('SDK.RENDER-1: keeps the children in the order the composition holds them', async () => {
     withChild()
     let made = 0
     let received: Node[] = []
@@ -291,9 +292,9 @@ describe('slots', () => {
   })
 })
 
-describe('a fault in the documents fails the page', () => {
+describe('a fault in the documents fails the composition', () => {
   /*
-   * Every one of these is either tampering or a consumer that is not configured for this page, and
+   * Every one of these is either tampering or a consumer that is not configured for this composition, and
    * the plausible tampering leaves a document that looks entirely ordinary. Rendering the rest would
    * be rendering whatever was written to the bucket, minus the part that gave it away.
    */
@@ -315,7 +316,7 @@ describe('a fault in the documents fails the page', () => {
   it('SDK.RENDER-1: refuses a node that was never published', async () => {
     const rendered = await renderTree(
       verifier,
-      { component: 'Hero', type: 'prebuilt', data: {} } as ReadablePageNode,
+      { component: 'Hero', type: 'prebuilt', data: {} } as ReadableCompositionNode,
       { components: { Hero: () => element('DIV') } }
     )
 
@@ -323,8 +324,8 @@ describe('a fault in the documents fails the page', () => {
   })
 
   it('SDK.RENDER-1: refuses when the consumer supplied no component of that name', async () => {
-    // A consumer that has not been given the components this page is built from. Not a fault in the
-    // page, and every other node of that component would fail identically.
+    // A consumer that has not been given the components this composition is built from. Not a fault in the
+    // composition, and every other node of that component would fail identically.
     published(publicationOf())
 
     const rendered = await renderTree(verifier, node(), { components: {} })
@@ -342,9 +343,9 @@ describe('a fault in the documents fails the page', () => {
     expect(!rendered.ok && rendered.reason).toContain('component-not-a-function')
   })
 
-  it('SDK.RENDER-1: fails the whole page for a fault in a child, not just that child', async () => {
+  it('SDK.RENDER-1: fails the whole composition for a fault in a child, not just that child', async () => {
     // **The test that keeps the split honest in the direction that matters.** Containing this would
-    // serve a page with the tampered node quietly missing from it.
+    // serve a composition with the tampered node quietly missing from it.
     published(publicationOf({ attributes: [{ reference: 'a1', name: 'body', title: 'Body' }] }))
     answers.set('component-2/publication-2', { valid: false, reason: 'signature-invalid' })
 
@@ -359,12 +360,12 @@ describe('a fault in the documents fails the page', () => {
 })
 
 describe('a fault in the code fails one node', () => {
-  const parentOf = (...children: ReadablePageNode[]): ReadablePageNode => {
+  const parentOf = (...children: ReadableCompositionNode[]): ReadableCompositionNode => {
     published(publicationOf({ attributes: [{ reference: 'a1', name: 'body', title: 'Body' }] }))
     return node({ data: { Body: children } as never })
   }
 
-  const broken = (name: string, publicationId: string): ReadablePageNode => {
+  const broken = (name: string, publicationId: string): ReadableCompositionNode => {
     published(publicationOf({ uid: 'component-2', publicationId, name }))
     return node({ component: name, uid: 'component-2', publicationId })
   }
@@ -425,7 +426,7 @@ describe('a fault in the code fails one node', () => {
     expect(!rendered.ok && rendered.reason).toContain('component-returned-not-a-node')
   })
 
-  it('SDK.RENDER-1: fails the page when it is the root whose code will not run', async () => {
+  it('SDK.RENDER-1: fails the composition when it is the root whose code will not run', async () => {
     // The one place the two rules meet: containing a root failure would leave nothing to return.
     published(publicationOf())
 
@@ -440,27 +441,27 @@ describe('a fault in the code fails one node', () => {
 
 describe('a component stopped by its own guard', () => {
   /*
-   * A budget running out is not an author's bug, and a consumer deciding whether a page is worth
+   * A budget running out is not an author's bug, and a consumer deciding whether a composition is worth
    * showing wants to know which of the two it met.
    *
-   *     page ──┬── Hero          renders
+   *     composition ──┬── Hero          renders
    *            └── Runaway       guard-exhausted: fuel (limit 1000)   ← contained here
-   *            page still renders
+   *            composition still renders
    */
   const tripped = (guard: string, limit: number) =>
     Object.assign(new Error(`over its ${guard} budget`), { name: 'GuardExhausted', guard, limit })
 
-  const parentOf = (...children: ReadablePageNode[]): ReadablePageNode => {
+  const parentOf = (...children: ReadableCompositionNode[]): ReadableCompositionNode => {
     published(publicationOf({ attributes: [{ reference: 'a1', name: 'body', title: 'Body' }] }))
     return node({ data: { Body: children } as never })
   }
 
-  const runaway = (): ReadablePageNode => {
+  const runaway = (): ReadableCompositionNode => {
     published(publicationOf({ uid: 'component-2', publicationId: 'publication-2', name: 'Runaway' }))
     return node({ component: 'Runaway', uid: 'component-2', publicationId: 'publication-2' })
   }
 
-  it('SDK.RENDER-1: renders the page around it', async () => {
+  it('SDK.RENDER-1: renders the composition around it', async () => {
     const rendered = await renderTree(verifier, parentOf(runaway()), {
       components: {
         Hero: () => element('SECTION'),
@@ -534,7 +535,7 @@ describe('a component stopped by its own guard', () => {
     expect(rendered.ok && rendered.failures[0].reason).toContain('component-threw')
   })
 
-  it('SDK.RENDER-1: fails the page when the root is the one that tripped', async () => {
+  it('SDK.RENDER-1: fails the composition when the root is the one that tripped', async () => {
     // The failure split's one meeting point, unchanged by the guards: containing a root failure
     // would leave nothing to return.
     published(publicationOf())
@@ -799,12 +800,12 @@ describe('a dynamic component', () => {
 
 describe('resolving one publication once', () => {
   /*
-   * A page placing one card twenty times pins one publication twenty times. Verifying it each time
+   * A composition placing one card twenty times pins one publication twenty times. Verifying it each time
    * would be twenty signature checks for one answer, and evaluating its bundle each time would
    * produce twenty modules — each with its own copy of whatever module state the author wrote.
    */
 
-  const threeCards = (): ReadablePageNode => {
+  const threeCards = (): ReadableCompositionNode => {
     published(publicationOf({ attributes: [{ reference: 'a1', name: 'body', title: 'Body' }] }))
     published(publicationOf({ uid: 'component-2', publicationId: 'publication-2', name: 'Card' }))
     const card = node({ component: 'Card', uid: 'component-2', publicationId: 'publication-2' })
@@ -929,11 +930,11 @@ describe('what each kind of component is called with', () => {
   })
 })
 
-describe('rendering a page of plain data', () => {
+describe('rendering a composition of plain data', () => {
   const hoisted = async (components: Record<string, unknown>) => await hoistGenoa({ components } as never) as any
 
-  it('SDK.RENDER-1: a failed page renders nothing and answers its reason', async () => {
-    const reason = "page-absent: nothing is published as 'home'"
+  it('SDK.RENDER-1: a failed composition renders nothing and answers its reason', async () => {
+    const reason = "composition-absent: nothing is published as 'home'"
     const genoa = await hoisted({})
 
     const rendered = await genoa.render({ ok: false, name: 'home', kind: 'absent', reason })
@@ -949,7 +950,7 @@ describe('rendering a page of plain data', () => {
     const root = prebuiltNode('Hero', { body: [prebuiltNode('Bad')] }, ['body'])
     const onfailure = vi.fn()
 
-    const rendered = await genoa.render(pageOf(root), { onfailure })
+    const rendered = await genoa.render(compositionOf(root), { onfailure })
 
     const failure = { component: 'Bad', reason: 'component-threw: Error: author bug' }
     expect(rendered).toMatchObject({ ok: true })
@@ -1010,5 +1011,170 @@ describe('marking a rendered node for selection', () => {
     const rendered = await renderTree(verifier, node({ nodeUid: 'hero-1' } as never), { components: { Hero: () => text } })
 
     expect(rendered.ok && rendered.value).toBe(text)
+  })
+})
+
+describe('other runtimes', () => {
+  const RUN = '../wasm/index.js'
+  const page = (): Document => new JSDOM('<!doctype html><body></body>').window.document
+
+  interface Given {
+    document: Document
+    passthrough: Record<string, unknown>
+    onfailure: (failure: { component: string, reason: string }) => void
+  }
+
+  const module = (name = 'Wasm', values: unknown[] = [], slots: number[] = []) =>
+    builtFor(dynamicNode(name, values, slots), 'wasm')
+
+  const canvas = () => vi.fn((_node: unknown, { document }: Given): unknown => document.createElement('canvas'))
+
+  const sectionLoader = async () => ({
+    default: (children: Node[], _net: unknown, _bridge: unknown, dom: { element: (tag: string) => Element }) => {
+      const section = dom.element('section')
+      section.append(...children)
+      return section
+    }
+  })
+
+  const holder = (document: Document) => ({ body }: { body: Node[] }) => {
+    const section = document.createElement('section')
+    section.append(...body)
+    return section
+  }
+
+  const held = (...children: unknown[]) => prebuiltNode('Holder', { body: children }, ['body'])
+
+  const hoisted = async (options: Record<string, unknown>) => await hoistGenoa(options as never) as any
+
+  const markupOf = (document: Document, node: Node): string => {
+    const box = document.createElement('div')
+    box.append(node.cloneNode(true))
+    return box.innerHTML
+  }
+
+  const rendered = async (root: unknown, options: Record<string, unknown>) =>
+    await renderResolved(root as never, options as never) as { ok: boolean, value: Node, failures: unknown[], reason?: string }
+
+  it.each([
+    { name: 'as the root', root: () => module(), calledWith: () => module(), markup: '<canvas></canvas>' },
+    { name: 'under a prebuilt', root: () => held(module()), calledWith: () => module(), markup: '<section><canvas></canvas></section>' },
+    { name: 'under a web', root: () => dynamicNode('Web', [[module()]], [0]), calledWith: () => module(), markup: '<section><canvas></canvas></section>' },
+    {
+      name: 'with wasm below',
+      root: () => module('Outer', [[module(), prebuiltNode('Score')]], [0]),
+      calledWith: () => module('Outer', [[module(), prebuiltNode('Score')]], [0]),
+      markup: '<canvas></canvas>'
+    }
+  ])('SDK.RENDER-4: a runtime gets the resolved node, and its answer stands in the tree: $name', async ({ root, calledWith, markup }) => {
+    const document = page()
+    const runtime = canvas()
+
+    const result = await rendered(root(), { document, loader: sectionLoader, components: { Holder: holder(document) }, runtimes: { wasm: runtime } })
+
+    expect(result).toMatchObject({ ok: true, failures: [] })
+    expect(runtime).toHaveBeenCalledTimes(1)
+    expect(runtime.mock.calls[0][0]).toEqual(calledWith())
+    expect(markupOf(document, result.value)).toBe(markup)
+  })
+
+  it('SDK.RENDER-4: what a runtime is given', async () => {
+    const granted = page()
+    const failure = { component: 'Below', reason: 'component-threw: Error: below' }
+    const given: Given[] = []
+    const onfailure = vi.fn()
+    const genoa = await hoisted({
+      grants: { document: granted, passthrough: { a: 1, b: 1 } },
+      runtimes: {
+        wasm: (_node: unknown, context: Given) => {
+          given.push(context)
+          context.onfailure(failure)
+          return context.document.createElement('canvas')
+        }
+      }
+    })
+
+    const result = await genoa.render(compositionOf(module()), { passthrough: { b: 2 }, onfailure })
+
+    expect(given).toHaveLength(1)
+    expect(given[0].document).toBe(granted)
+    expect(given[0].passthrough).toEqual({ a: 1, b: 2 })
+    expect(result.failures).toEqual([failure])
+    expect(onfailure).toHaveBeenCalledTimes(1)
+    expect(onfailure).toHaveBeenCalledWith(failure)
+  })
+
+  it.each([
+    { name: 'it throws', runtime: () => { throw new Error('broken') }, reason: 'component-threw: Error: broken' },
+    { name: 'it rejects', runtime: async () => { throw new Error('broken') }, reason: 'component-threw: Error: broken' },
+    { name: 'it answers a text', runtime: () => 'pixels', reason: "component-returned-not-a-node: 'Wasm' returned string" }
+  ])('SDK.RENDER-4: a runtime that fails leaves the node out: $name', async ({ runtime, reason }) => {
+    const document = page()
+    const components = { Holder: holder(document), Card: () => document.createElement('article') }
+
+    const result = await rendered(held(module(), prebuiltNode('Card')), { document, components, runtimes: { wasm: runtime } })
+
+    expect(result).toMatchObject({ ok: true })
+    expect(result.failures).toEqual([{ component: 'Wasm', reason }])
+    expect(markupOf(document, result.value)).toBe('<section><article></article></section>')
+  })
+
+  it('SDK.RENDER-4: without a document a runtime is not called', async () => {
+    const runtime = canvas()
+
+    const result = await rendered(module(), { runtimes: { wasm: runtime } })
+
+    expect(result).toEqual({ ok: false, reason: 'no-document: a component of another platform needs a document' })
+    expect(runtime).not.toHaveBeenCalled()
+  })
+
+  const inherited = vi.fn()
+
+  it.each([
+    { name: 'none', runtimes: undefined },
+    { name: 'a text in its place', runtimes: { wasm: 'PixelCanvas' } },
+    { name: 'an inherited property', runtimes: Object.create({ wasm: inherited }) as object }
+  ])('SDK.RENDER-4: nothing registered: $name', async ({ runtimes }) => {
+    const component = vi.fn()
+    const loader = vi.fn(sectionLoader)
+    vi.stubGlobal('document', page())
+    const genoa = await hoisted({ components: { Holder: component }, loader, runtimes })
+    const composition = compositionOf(held(module()))
+    const refused = { ok: false, reason: 'runtime-not-registered: wasm' }
+
+    const result = await genoa.render(composition)
+    const viewed = genoa.view(composition)
+    vi.unstubAllGlobals()
+
+    expect(result).toEqual(refused)
+    expect(viewed).toEqual(refused)
+    expect([component, loader, inherited].map(one => one.mock.calls.length)).toEqual([0, 0, 0])
+  })
+
+  it('SDK.RENDER-4, SDK.PREVIEW-5: what a runtime renders carries the node', async () => {
+    const result = await rendered({ ...module(), nodeUid: 'wasm-1' }, { document: page(), runtimes: { wasm: canvas() } })
+
+    expect(result).toMatchObject({ ok: true })
+    expect((result.value as Element).tagName).toBe('CANVAS')
+    expect((result.value as Element).getAttribute('data-genoa-node')).toBe('wasm-1')
+  })
+
+  it('SDK.RENDER-1: a prebuilt component below another platform is not asked for', async () => {
+    const root = module('Wasm', [[prebuiltNode('Score')]], [0])
+
+    const result = await rendered(root, { document: page(), runtimes: { wasm: canvas() } })
+
+    expect(result).toMatchObject({ ok: true, failures: [] })
+  })
+
+  it('SDK.RENDER-1, SDK.RENDER-5: the reason of a run is reported as it is', async () => {
+    const { runWasm } = await import(/* @vite-ignore */ RUN) as { runWasm: (node: unknown) => Promise<Uint8Array> }
+    const document = page()
+    const spent = wasmNode(base64Of(handModule({ run: 'out-of-fuel' })), { ceilings: { ...DEFAULT_CEILINGS, maxFuel: 1000 } })
+    const runtimes = { wasm: async (node: unknown) => { await runWasm(node); return document.createElement('canvas') } }
+
+    const result = await rendered(held(spent), { document, components: { Holder: holder(document) }, runtimes })
+
+    expect(result.failures).toEqual([{ component: 'Wasm', reason: 'guard-exhausted: fuel (limit 1000)' }])
   })
 })

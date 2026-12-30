@@ -26,9 +26,9 @@ const BUCKET = process.env.GENOACMS_TEST_GCP_BUCKET ?? 'genoacms-tests'
 const DELIVERIES = '.genoacms/webhooks/deliveries/'
 const UNLISTED_URL = 'https://not-listed.example/hook'
 const COMPONENT = `E2EWebhooks${run}`
-const PAGE = `e2e-${run}-webhooks`
+const COMPOSITION = `e2e-${run}-webhooks`
 
-interface PageEventPayload { event: string, deliveryId: string, page: string, treeDigest: string, sentAt: string }
+interface CompositionEventPayload { event: string, deliveryId: string, composition: string, treeDigest: string, sentAt: string }
 
 let server: RunningServer
 let session: Session
@@ -67,19 +67,19 @@ async function publishComponent (page: Page): Promise<void> {
   await reported(page, 'Component published')
 }
 
-async function createPage (page: Page): Promise<void> {
-  await visit(page, '/components/pages')
-  await button(page, 'Create page').click()
-  const dialog = page.getByRole('dialog', { name: 'Create a new page' })
-  await dialog.getByLabel('Name:').fill(PAGE)
+async function createComposition (page: Page): Promise<void> {
+  await visit(page, '/components/compositions')
+  await button(page, 'Create composition').click()
+  const dialog = page.getByRole('dialog', { name: 'Create a new composition' })
+  await dialog.getByLabel('Name:').fill(COMPOSITION)
   await dialog.getByLabel('Component:').selectOption({ label: COMPONENT })
   await dialog.getByRole('button', { name: 'Create', exact: true }).click()
-  await page.waitForURL(url => url.pathname.startsWith(`/components/pages/${PAGE}/`), { timeout: SLOW_MS })
+  await page.waitForURL(url => url.pathname.startsWith(`/components/compositions/${COMPOSITION}/`), { timeout: SLOW_MS })
 }
 
 async function openEditor (page: Page): Promise<void> {
-  await visit(page, `/components/pages/${PAGE}`)
-  await shown(page.getByRole('heading', { name: PAGE }))
+  await visit(page, `/components/compositions/${COMPOSITION}`)
+  await shown(page.getByRole('heading', { name: COMPOSITION }))
 }
 
 async function openWebhookDialog (page: Page): Promise<Locator> {
@@ -157,17 +157,17 @@ async function failedBuild (page: Page): Promise<void> {
 }
 
 const envelopeAt = (index: number): SignedEnvelope => JSON.parse(receiver.requests.at(index)?.body ?? '') as SignedEnvelope
-const payloadAt = (index: number): PageEventPayload => envelopeAt(index).payload as unknown as PageEventPayload
+const payloadAt = (index: number): CompositionEventPayload => envelopeAt(index).payload as unknown as CompositionEventPayload
 
 async function verificationOf (envelope: SignedEnvelope): Promise<boolean> {
   const keyFile = await readKeyFile(envelope.keyId)
   const publicKey = fromBase64(keyFile?.publicKey ?? '')
   if (keyFile === undefined || publicKey === undefined) return false
-  return verify(envelope, 'genoacms.pageWebhook.v1' as DocumentType, { alg: keyFile.alg as SignedEnvelope['alg'], publicKey }).valid
+  return verify(envelope, 'genoacms.compositionWebhook.v1' as DocumentType, { alg: keyFile.alg as SignedEnvelope['alg'], publicKey }).valid
 }
 
 async function storedTreeDigest (): Promise<string> {
-  const tree = await readStoredJSON(`.genoacms/pages/readables/${PAGE}`) as { payload: JsonValue }
+  const tree = await readStoredJSON(`.genoacms/compositions/readables/${COMPOSITION}`) as { payload: JsonValue }
   return bytesToHex(digest(tree.payload))
 }
 
@@ -179,7 +179,7 @@ async function failedCard (page: Page): Promise<{ card: Locator, deliveryId: str
   return { card: card(page, deliveryId), deliveryId }
 }
 
-describe.skipIf(!enabled).sequential('page webhooks through the running server', { timeout: TEST_TIMEOUT_MS }, () => {
+describe.skipIf(!enabled).sequential('composition webhooks through the running server', { timeout: TEST_TIMEOUT_MS }, () => {
   beforeAll(async () => {
     await removeInstance()
     server = await startServer({ primary: [ada, erin] })
@@ -188,7 +188,7 @@ describe.skipIf(!enabled).sequential('page webhooks through the running server',
     session = await signedInSession(server, ada)
     await registerComponent(session.page)
     await publishComponent(session.page)
-    await createPage(session.page)
+    await createComposition(session.page)
   }, SETUP_TIMEOUT_MS)
 
   afterAll(async () => {
@@ -198,7 +198,7 @@ describe.skipIf(!enabled).sequential('page webhooks through the running server',
     await removeInstance()
   }, TEARDOWN_TIMEOUT_MS)
 
-  it('COMPONENTS.J-8a, COMPONENTS.PAGE-18: a publisher sets a page\'s webhook URLs and they are kept', async () => {
+  it('COMPONENTS.J-8a, COMPONENTS.COMPOSITION-18: a publisher sets a composition\'s webhook URLs and they are kept', async () => {
     await originListed()
     const { page } = session
     await openEditor(page)
@@ -209,18 +209,18 @@ describe.skipIf(!enabled).sequential('page webhooks through the running server',
     expect(await listedURLs(page)).toEqual([receiver.url])
   })
 
-  it('COMPONENTS.J-8b, COMPONENTS.PAGE-18: a URL of an origin not listed is refused', async () => {
+  it('COMPONENTS.J-8b, COMPONENTS.COMPOSITION-18: a URL of an origin not listed is refused', async () => {
     await originListed()
     const { page } = session
     await openEditor(page)
 
     await saveWebhookURL(page, UNLISTED_URL)
 
-    await reported(page, 'pages/webhook-origin-not-allowed: https://not-listed.example')
+    await reported(page, 'compositions/webhook-origin-not-allowed: https://not-listed.example')
     expect(await listedURLs(page)).not.toContain(UNLISTED_URL)
   })
 
-  it('COMPONENTS.PAGE-18: a reader sees no Webhooks button', async () => {
+  it('COMPONENTS.COMPOSITION-18: a reader sees no Webhooks button', async () => {
     await openEditor(session.page)
     await shown(webhooksButton(session.page))
     const reader = await signedInSession(server, erin)
@@ -231,7 +231,7 @@ describe.skipIf(!enabled).sequential('page webhooks through the running server',
     await reader.context.close()
   })
 
-  it('COMPONENTS.J-6b, COMPONENTS.TREE-6, WEBHOOKS.EVENT-1, WEBHOOKS.EVENT-3, WEBHOOKS.DELIVERY-1: building tells the receiver with a signed page event', async () => {
+  it('COMPONENTS.J-6b, COMPONENTS.TREE-6, WEBHOOKS.EVENT-1, WEBHOOKS.EVENT-3, WEBHOOKS.DELIVERY-1: building tells the receiver with a signed composition event', async () => {
     await originListed()
     const { page } = session
     receiver.answer({ status: 204 })
@@ -242,9 +242,9 @@ describe.skipIf(!enabled).sequential('page webhooks through the running server',
 
     expect(receiver.requests.slice(before)).toMatchObject([{ method: 'POST' }])
     const envelope = envelopeAt(-1)
-    expect(envelope.type).toBe('genoacms.pageWebhook.v1')
+    expect(envelope.type).toBe('genoacms.compositionWebhook.v1')
     expect(await verificationOf(envelope)).toBe(true)
-    expect(payloadAt(-1)).toMatchObject({ event: 'page.built', page: PAGE, treeDigest: await storedTreeDigest() })
+    expect(payloadAt(-1)).toMatchObject({ event: 'composition.built', composition: COMPOSITION, treeDigest: await storedTreeDigest() })
     expect(await page.getByText(/webhooks failed/).count()).toBe(0)
     expect(await deliveryNames()).toEqual([])
   })
@@ -253,11 +253,11 @@ describe.skipIf(!enabled).sequential('page webhooks through the running server',
     await originListed()
     const { page } = session
     await saveAttempts(page, 1)
-    await deleteObjects([`.genoacms/pages/readables/${PAGE}`])
+    await deleteObjects([`.genoacms/compositions/readables/${COMPOSITION}`])
 
     await failedBuild(page)
 
-    expect(await readStoredJSON(`.genoacms/pages/readables/${PAGE}`)).toBeDefined()
+    expect(await readStoredJSON(`.genoacms/compositions/readables/${COMPOSITION}`)).toBeDefined()
     expect(await deliveryNames()).toHaveLength(1)
   })
 

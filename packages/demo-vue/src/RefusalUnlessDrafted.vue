@@ -4,7 +4,7 @@ import type { Refusal } from '@genoacms/demo-support/refusal'
 import { genoa } from './genoa'
 import RefusalBox from './RefusalBox.vue'
 
-/** What the published page was refused with, for as long as no draft is shown in its place. */
+/** What the published composition was refused with, for as long as no draft is shown in its place. */
 const props = defineProps<{ name: string, refusal: Refusal }>()
 
 // SDK.D-15

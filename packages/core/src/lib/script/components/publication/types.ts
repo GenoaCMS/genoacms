@@ -1,4 +1,5 @@
-import type { ComponentHeaderReference } from '../componentHeader/component/types'
+import type { Diagnostic } from '@genoacms/internal/languageAdapter'
+import type { ComponentHeader, ComponentHeaderReference } from '../componentHeader/component/types'
 
 type ComponentPublicationReference = string
 
@@ -37,10 +38,28 @@ interface PublishedComponent {
   publishedAt: number
   note: string
   headerDigest: string
+  /** COMPONENTS.PUBLICATION-5: what was built. Absent for a prebuilt component. */
+  builds?: PublishedBuild[]
 }
+
+interface PublishedBuild {
+  platform: string
+  platformBound: boolean
+}
+
+/** COMPONENTS.PUBLICATION-7: absent `publication`: prebuilt, or its pointer could not be read. */
+interface ComposableComponent extends ComponentHeader {
+  publication?: { builds?: PublishedBuild[] }
+}
+
+/** COMPONENTS.PUBLICATION-6: `platform` is the target a warning is about, when there are several. */
+type PublicationWarning = Diagnostic & { platform?: string }
 
 export type {
   ComponentPublicationReference,
   ComponentPublicationOrder,
-  PublishedComponent
+  PublishedComponent,
+  PublishedBuild,
+  ComposableComponent,
+  PublicationWarning
 }

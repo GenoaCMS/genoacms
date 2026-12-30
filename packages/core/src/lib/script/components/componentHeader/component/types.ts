@@ -31,7 +31,7 @@ import type {
  * an unrelated edit was undone.
  *
  * And when undo and redo are wired up, the steps live in an `UndoRedoAdjunct` stored beside this —
- * the same operations the page editor already uses, rather than a second implementation of them.
+ * the same operations the composition editor already uses, rather than a second implementation of them.
  * An adjunct rather than a wrapper, so that this description stays a single stored fact: a wrapper
  * would put it inside the history object, and publishing it would mean two copies with nothing to
  * say which wins when they disagree.
@@ -90,22 +90,29 @@ interface ComponentHeader {
   attributeOrder: Array<AttributeReference>
 }
 
+// COMPONENTS.CATALOG-6
+interface LanguageOption {
+  name: string,
+  platforms: string[]
+}
+
 /**
  * What the registrar is given to make a component.
  *
  * The **type is chosen here and never again**: it decides whether the component also
- * gets a source definition, which permission the creation demands, and how a page resolves it once
- * published. Changing it later would orphan a definition or invalidate every page that resolved the
+ * gets a source definition, which permission the creation demands, and how a composition resolves it once
+ * published. Changing it later would orphan a definition or invalidate every composition that resolved the
  * component the other way, so it is fixed at creation and every operation reads the stored value
  * rather than one a caller supplies.
  */
 type ComponentHeaderCreation =
   | { name: string, type: 'prebuilt' }
-  | { name: string, type: 'dynamic', language?: string }
+  | { name: string, type: 'dynamic', language?: string, targets?: string[] }
 
 export type {
   ComponentType,
   ComponentHeaderReference,
   ComponentHeader,
-  ComponentHeaderCreation
+  ComponentHeaderCreation,
+  LanguageOption
 }

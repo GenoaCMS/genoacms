@@ -3,7 +3,7 @@ type: architecture
 title: The host
 namespace: HOST
 codes: [SERVICE]
-verified: af084cf7
+verified: 7584051c
 ---
 
 # The host
@@ -162,7 +162,8 @@ provider is allowed, found <n>`.
 #### HOST.SERVICE-10 · Configured languages
 
 `languages` is the list of the languages the adapters of `languages.providers` declare (SERVICE-5), in the order of the config,
-read from the manifest as SERVICE-6 says. Reading it constructs no adapter.
+read from the manifest as SERVICE-6 says. `platformsOf(language)` answers the platforms its adapter declares, in their order, read from the
+manifest in the same way. A language that is not configured fails with the message of SERVICE-5. Reading either constructs no adapter.
 
 - Test: `packages/config/src/host/host.test.ts`
 - Level: unit

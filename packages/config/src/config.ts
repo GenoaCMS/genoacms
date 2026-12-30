@@ -118,7 +118,7 @@ interface SecurityConfig {
    */
   fetchOrigins?: string[]
   /**
-   * The origins a page webhook may be sent to.
+   * The origins a composition webhook may be sent to.
    *
    * Each an origin and nothing more. Empty by default, which permits nothing.
    */

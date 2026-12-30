@@ -72,7 +72,9 @@ describeRule('SAST-11', {
     'passthrough.state.count = 1\nreturn heading',
     { body: 'cards.push(heading)\nreturn heading', shape: withSlot() },
     { body: 'cards.sort()\nreturn heading', shape: withSlot() },
-    { body: 'cards[0] = heading\nreturn heading', shape: withSlot() }
+    { body: 'cards[0] = heading\nreturn heading', shape: withSlot() },
+    'passthrough.count += 1\nreturn heading',
+    'passthrough.count ??= 1\nreturn heading'
   ],
   accepts: [
     'return heading',
@@ -81,6 +83,7 @@ describeRule('SAST-11', {
     // A copy is the component's own, and sorting it changes nothing anyone else can see.
     { body: 'const ordered = [...cards]\nordered.sort()\nreturn String(ordered.length)', shape: withSlot() },
     'const own = {}\nown.count = 1\nreturn String(own.count)',
+    ...['==', '===', '!=', '!==', '<=', '>='].map(operator => `return String(passthrough.count ${operator} 1)`),
     // Rebinding the parameter changes nothing the caller holds.
     { body: 'cards = []\nreturn heading', shape: withSlot() }
   ]

@@ -1,15 +1,19 @@
 import type { ComponentHeader } from '../componentHeader/component/types'
-import type { ComponentHeaderReader } from '../page/entry'
+import type { ComponentHeaderReader } from '../composition/entry'
 import type { ComponentDefinition } from '../editor/types'
-import type { ComponentShape, Diagnostic } from '@genoacms/internal/languageAdapter'
-import type { PublishedExecutable, SignedComponentPublication } from './payload'
-import type { ComponentPublicationOrder, PublishedComponent } from './types'
+import type { ComponentShape } from '@genoacms/internal/languageAdapter'
+import type { GuardCeilings } from '@genoacms/internal/guards'
+import type { PublishedExecutable, ReleaseSubject, SignedComponentPublication } from './payload'
+import type { ComposableComponent, ComponentPublicationOrder, PublicationWarning, PublishedBuild, PublishedComponent } from './types'
 
 import { getComponentHeader, listComponentHeaderReferences } from '../componentHeader/io.server'
-import { getComponentDefiniton } from '../editor/io'
-import { updateComponentDefinition } from '../editor/index'
+import { getComponentDefiniton, getComponentDefinitionVersioned, uploadComponentDefinition } from '../editor/io'
 import { analyzeComponentBody, compileComponentBody, signatureFor } from '../editor/compilation'
 import type { CompiledComponent } from '../editor/compilation'
+import { requireDeclared, targetsInOrder, withPublished, type PublishedTargets } from '../editor/targets'
+import { writeConditionally, isConflict } from '../conflict'
+import { settle } from '#lib/script/utils.js'
+import { host } from '#lib/script/host.server.js'
 import { guardCeilings, type SecurityPolicy } from '#lib/script/securityPolicy/policy.js'
 import { governingPolicy } from '#lib/script/securityPolicy/policy.server.js'
 import { signComponentPublication } from './payload.server'
@@ -23,7 +27,7 @@ import {
   uploadPublication,
   uploadPublishedComponent
 } from './io.server'
-import { ComponentDiffError, NoSuchComponentError } from '../editor/errors'
+import { ComponentCodeError, ComponentDiffError, NoSuchComponentError } from '../editor/errors'
 
 /**
  * Publishing a component.
@@ -84,22 +88,9 @@ const shapeOf = (header: ComponentHeader): ComponentShape => ({
 })
 
 /**
- * Whether there is anything to publish.
- *
- * Three things can have moved, and a publication is warranted if any of them has:
- *
- * - the **header**, compared by the canonical digest of its describing half. This is the whole of
- *   the rule for a prebuilt component, and it is what makes a prebuilt component publishable at all.
- * - the **body**, against what the last publication compiled.
- * - the **signature** the body is wrapped in, which is emitted from the shape. Compared through the
- *   emitted text rather than through the stored attributes, because that is the shape's entire
- *   contribution to what gets compiled — so it cannot drift from what is actually built, and an edit
- *   that changes a description without changing what compiles does not count as a code change.
- *
- * The signature check is not redundant with the header digest even though both derive from the
- * shape: the digest also moves when a name or a description changes, and the emitted signature is
- * what says whether the *executable* would differ. Keeping them apart is what lets the refusal
- * message say which of the two is the reason.
+ * COMPONENTS.PUBLICATION-2: whether there is anything to publish. The header is compared by the digest
+ * of its describing half, and each target by its body and by the signature that would be compiled
+ * around it.
  */
 const hasChanged = async (subject: PublicationSubject): Promise<boolean> => {
   const { header, definition, published } = subject
@@ -108,9 +99,26 @@ const hasChanged = async (subject: PublicationSubject): Promise<boolean> => {
   if (await isLatestPublicationUnverifiable(header.uid, published)) return true
   if (definition === undefined) return false
 
-  if (definition.body !== definition.publishedBody) return true
-  const { text } = await signatureFor(definition.language, shapeOf(header))
-  return text !== definition.publishedSignature
+  if (!buildsAreOf(published.builds, definition)) return true
+  return await anyTargetChanged(definition, shapeOf(header))
+}
+
+// COMPONENTS.PUBLICATION-2, COMPONENTS.CODE-8
+const buildsAreOf = (builds: PublishedBuild[] | undefined, definition: ComponentDefinition): boolean =>
+  builds !== undefined &&
+  builds.length === Object.keys(definition.targets).length &&
+  builds.every(build => Object.hasOwn(definition.targets, build.platform))
+
+const targetChanged = async (definition: ComponentDefinition, shape: ComponentShape, platform: string): Promise<boolean> => {
+  const { body, publishedBody, publishedSignature } = definition.targets[platform]
+  if (body !== publishedBody) return true
+  const { text } = await signatureFor(definition.language, shape, platform)
+  return text !== publishedSignature
+}
+
+const anyTargetChanged = async (definition: ComponentDefinition, shape: ComponentShape): Promise<boolean> => {
+  const changed = await Promise.all(Object.keys(definition.targets).map(async platform => await targetChanged(definition, shape, platform)))
+  return changed.includes(true)
 }
 
 /**
@@ -135,10 +143,11 @@ const requireSomethingToPublish = async (subject: PublicationSubject): Promise<v
 
 interface BuiltPublication {
   publication: SignedComponentPublication
-  /** The signature the bundles were compiled around, recorded so the next rule can compare it. */
-  signature: string | undefined
+  /** What each target was compiled from, recorded so the next publication can compare it. */
+  published: PublishedTargets
+  builds: PublishedBuild[] | undefined
   /** What analysis reported and did not refuse, for the author to read after a successful publish. */
-  warnings: Diagnostic[]
+  warnings: PublicationWarning[]
 }
 
 /** SIGNING.POLICY-3: the policy a publication is built under, or the refusal while it is damaged. */
@@ -150,86 +159,131 @@ const policyToPublishUnder = async (): Promise<SecurityPolicy> => {
   return governing.policy
 }
 
-/**
- * Compiles and signs everything, and writes nothing.
- *
- * The executable is built from the draft `body`. There is no separate committed state to publish
- * from: a draft is saved on every edit that lands, so what an author is looking at is what the
- * bucket holds, and publishing it is publishing what they meant.
- */
-const build = async (
-  subject: PublicationSubject,
-  publicationId: string,
-  publisherId: string,
-  publishedAt: number,
-  note: string
-): Promise<BuiltPublication> => {
-  const { header, definition } = subject
-  const release = { publicationId, publisherId, publishedAt, note }
-  // Read at publish time rather than carried on the order: what a component runs under is the
-  // instance's decision, not something the person publishing gets to state. **One read**, because a
-  // second could return a policy an administrator changed in between — and then a component would be
-  // checked against one allowlist while another was compiled into it.
-  const policy = await policyToPublishUnder()
-  if (definition === undefined) {
-    // A prebuilt component has no body to analyze, so there is nothing to warn about.
-    return {
-      publication: await signComponentPublication(release, header),
-      signature: undefined,
-      warnings: []
-    }
-  }
+/** What every target of one component is built from. */
+interface BuildInput {
+  language: string
+  shape: ComponentShape
+  ceilings: GuardCeilings
+  fetchOrigins: readonly string[]
+}
 
-  const shape = shapeOf(header)
-  const ceilings = guardCeilings(policy)
-  const warnings = await analyzeComponentBody(
-    definition.language, definition.body, shape, policy.fetchOrigins
-  )
-  const compiled = await compileComponentBody(
-    definition.language, definition.body, shape, ceilings, policy.fetchOrigins
-  )
-  // Taken from the adapter rather than rebuilt here, so it is the same text the bundle was compiled
-  // around and not a second emitter's opinion of it.
-  const { text: signature } = await signatureFor(definition.language, shape)
+interface BuiltTarget {
+  compiled: CompiledComponent
+  signature: string
+  warnings: PublicationWarning[]
+}
 
-  return {
-    publication: await signComponentPublication(release, header, [compiledBundle(compiled)]),
-    signature,
-    warnings
+const buildTarget = async (input: BuildInput, platform: string, body: string): Promise<BuiltTarget> => {
+  const { language, shape, ceilings, fetchOrigins } = input
+  const warnings = await analyzeComponentBody(language, body, shape, platform, fetchOrigins)
+  const compiled = await compileComponentBody(language, body, shape, platform, ceilings, fetchOrigins)
+  // Asked of the adapter, so that it is the text the bundle was compiled around.
+  const { text: signature } = await signatureFor(language, shape, platform)
+  return { compiled, signature, warnings }
+}
+
+// COMPONENTS.PUBLICATION-8
+const namingTarget = async <T>(platform: string, work: () => Promise<T>): Promise<T> => {
+  try {
+    return await work()
+  } catch (error) {
+    if (error instanceof ComponentCodeError) throw new ComponentCodeError(error.code, `${platform}: ${error.message}`)
+    throw error
   }
 }
 
+// COMPONENTS.PUBLICATION-6, COMPONENTS.PUBLICATION-8
+const buildOneOfSeveral = async (input: BuildInput, platform: string, body: string): Promise<BuiltTarget> => {
+  const built = await namingTarget(platform, async () => await buildTarget(input, platform, body))
+  return { ...built, warnings: built.warnings.map(warning => ({ ...warning, platform })) }
+}
+
+/** COMPONENTS.PUBLICATION-8: one target after the other, in order, so that the first refusal is always the same. */
+const buildTargets = async (input: BuildInput, definition: ComponentDefinition): Promise<BuiltTarget[]> => {
+  const platforms = host.platformsOf(definition.language)
+  const targets = targetsInOrder(definition.targets, platforms)
+  const build = targets.length > 1 ? buildOneOfSeveral : buildTarget
+  const built: BuiltTarget[] = []
+  for (const platform of targets) {
+    requireDeclared(platform, platforms) // COMPONENTS.CODE-7
+    built.push(await build(input, platform, definition.targets[platform].body))
+  }
+  return built
+}
+
 /**
- * The bundles one compilation produced.
- *
- * A list of one, because `compileComponentBody` compiles for a single target and the adapter
- * contract emits one bundle per call. The publication carries a list so that a second target is an
- * extra element rather than a second signed format — see `payload.ts`.
+ * The bundle of one compiled target.
  *
  * `compiledAt` is stamped here rather than inside the payload builder, so the payload stays a
  * function of its inputs and a test can assert the exact bytes that get signed.
  */
-const compiledBundle = (compiled: CompiledComponent): PublishedExecutable => ({
+const compiledBundle = ({ compiled }: BuiltTarget): PublishedExecutable => ({
   platform: compiled.platform,
   executableCode: compiled.executableCode,
+  encoding: compiled.encoding,
+  platformBound: compiled.platformBound,
   compiledAt: Date.now(),
-  // Taken from what compiled, not read from the policy a second time: a second read could return a
-  // policy an administrator changed in between, and record bounds the code was never built against.
+  // Taken from what compiled: a second read could return a policy changed in between.
   ceilings: compiled.ceilings
 })
+
+const buildOf = ({ compiled }: BuiltTarget): PublishedBuild =>
+  ({ platform: compiled.platform, platformBound: compiled.platformBound })
+
+const publishedTargets = (definition: ComponentDefinition, built: BuiltTarget[]): PublishedTargets =>
+  Object.fromEntries(built.map(({ compiled, signature }) =>
+    [compiled.platform, { publishedBody: definition.targets[compiled.platform].body, publishedSignature: signature }]))
+
+/** A prebuilt component has no body, so there is nothing to build and nothing to warn about. */
+const buildDescription = async (release: ReleaseSubject, header: ComponentHeader): Promise<BuiltPublication> => ({
+  publication: await signComponentPublication(release, header),
+  published: {},
+  builds: undefined,
+  warnings: []
+})
+
+const buildCode = async (
+  release: ReleaseSubject,
+  header: ComponentHeader,
+  definition: ComponentDefinition,
+  policy: SecurityPolicy
+): Promise<BuiltPublication> => {
+  const input = {
+    language: definition.language,
+    shape: shapeOf(header),
+    ceilings: guardCeilings(policy),
+    fetchOrigins: policy.fetchOrigins
+  }
+  const built = await buildTargets(input, definition)
+  return {
+    publication: await signComponentPublication(release, header, built.map(compiledBundle)),
+    published: publishedTargets(definition, built),
+    builds: built.map(buildOf),
+    warnings: built.flatMap(target => target.warnings)
+  }
+}
+
+/**
+ * Compiles and signs everything, and writes nothing.
+ *
+ * The executables are built from the draft bodies: a draft is saved on every edit that lands, so what
+ * an author is looking at is what the bucket holds.
+ */
+const build = async (subject: PublicationSubject, release: ReleaseSubject): Promise<BuiltPublication> => {
+  const { header, definition } = subject
+  // Read at publish time, and **once**: a second read could return a policy changed in between, and a
+  // component would be checked against one allowlist while another was compiled into it.
+  const policy = await policyToPublishUnder()
+  return definition === undefined
+    ? await buildDescription(release, header)
+    : await buildCode(release, header, definition, policy)
+}
 
 /**
  * Writes what was built.
  *
- * **The signed release first, the pointers after.** Object storage has no transaction, so the writes
- * cannot be one act; what can be chosen is which failure is survivable. A publication nothing points
- * at is unreferenced and harmless — the next publication supersedes it. A pointer advanced past a
- * document that was never written is a component that reports a publication nothing can serve.
- *
- * **There is no longer an order to get right among the documents**, because there is one. A release
- * used to be written as an executable and then a header, sequenced so that the pair was never
- * observably half-formed in the direction a consumer would notice. A single conditional write is
- * either there or it is not.
+ * **The signed release first, the pointers after.** Object storage has no transaction. A publication
+ * nothing points at is harmless; a pointer to a document that was never written is not.
  */
 const store = async (
   subject: PublicationSubject,
@@ -240,32 +294,41 @@ const store = async (
 
   await Promise.all([
     uploadPublishedComponent(record),
-    advanceDefinition(subject, built)
+    advanceDefinition(subject, built.published)
   ])
 }
 
+const ADVANCE_ATTEMPTS = 3
+
+/** Answers `false` when the definition changed between its read and its write. */
+const advancedOnce = async (uid: string, published: PublishedTargets): Promise<boolean> => {
+  const { definition, version } = await getComponentDefinitionVersioned(uid)
+  try {
+    await writeConditionally(
+      async options => { await uploadComponentDefinition(withPublished(definition, published), options) },
+      `component source ${uid}`,
+      version
+    )
+    return true
+  } catch (error) {
+    if (isConflict(error)) return false
+    throw error
+  }
+}
+
 /**
- * Records on the definition what the publication compiled.
- *
- * Only for a dynamic component, and only the code half: the body that was built and the signature it
- * was built against are what `no change, no publication` compares next time, and neither can be
- * recovered from the header.
- *
- * **The publication identifier is not recorded here.** The definition used to keep a copy of it for
- * a page build to pin, which meant one fact in two places — and the copy could only ever answer for
- * a dynamic component, so a prebuilt one had no pin at all. The pointer record holds it for both.
+ * COMPONENTS.PUBLICATION-5: records on the definition what the publication compiled, without undoing
+ * anything saved meanwhile.
  */
 const advanceDefinition = async (
-  subject: PublicationSubject,
-  built: BuiltPublication
+  { definition }: PublicationSubject,
+  published: PublishedTargets
 ): Promise<void> => {
-  const { definition } = subject
-  if (definition === undefined || built.signature === undefined) return
-  await updateComponentDefinition(definition.uid, d => {
-    d.publishedBody = definition.body
-    d.publishedSignature = built.signature as string
-    return d
-  }, definition)
+  if (definition === undefined) return
+  for (let attempt = 0; attempt < ADVANCE_ATTEMPTS; attempt++) {
+    if (await advancedOnce(definition.uid, published)) return
+  }
+  console.warn(`[genoacms:components] ${definition.uid} kept changing while it was published; what was published is not recorded on it`)
 }
 
 /**
@@ -278,22 +341,22 @@ const advanceDefinition = async (
 const publishComponent = async (
   order: ComponentPublicationOrder,
   publisherId: string
-): Promise<{ record: PublishedComponent, warnings: Diagnostic[] }> => {
+): Promise<{ record: PublishedComponent, warnings: PublicationWarning[] }> => {
   const subject = await readSubject(order.componentId)
   await requireSomethingToPublish(subject)
   requirePublishablePropNames(subject.header) // COMPONENTS.PUBLICATION-1
 
-  const publicationId = crypto.randomUUID()
-  const publishedAt = Date.now()
-  const built = await build(subject, publicationId, publisherId, publishedAt, order.note)
+  const release = { publicationId: crypto.randomUUID(), publisherId, publishedAt: Date.now(), note: order.note }
+  const built = await build(subject, release)
 
   const record: PublishedComponent = {
     uid: subject.header.uid,
-    publicationId,
+    publicationId: release.publicationId,
     publisherId,
-    publishedAt,
+    publishedAt: release.publishedAt,
     note: order.note,
-    headerDigest: describingDigest(subject.header)
+    headerDigest: describingDigest(subject.header),
+    ...(built.builds === undefined ? {} : { builds: built.builds })
   }
   await store(subject, built, record)
   // The record is what is stored; the warnings are for the person who just published and are not
@@ -302,26 +365,25 @@ const publishComponent = async (
 }
 
 /**
- * The components a page may be composed from: those that have been published.
+ * The components a composition may be composed from: those that have been published.
  *
- * A page is built against a component's shape, and a shape nobody has published is one no
- * consumer can verify — so composing from it produces a page whose nodes name a publication that
+ * A composition is built against a component's shape, and a shape nobody has published is one no
+ * consumer can verify — so composing from it produces a composition whose nodes name a publication that
  * does not exist. Refusing at render time would be discovering it too late; the editor is where the
  * choice is made, so the editor is where the choice is narrowed.
  *
  * A filter over the whole catalog rather than a listing of the publication directory, because the
- * **header** is what the editor needs and the pointer record holds no shape. The publications are
- * read as a *set of uids* — two listings, not one listing and a read per component. The page editor
- * asks this on every load, so an answer costing a round trip per component in the catalog would get
- * slower as the catalog grew, on the path an author waits on.
+ * **header** is what the editor needs and the pointer record holds no shape. Which components are
+ * published comes from a listing; a pointer is read only for a published dynamic component, for its
+ * builds (COMPONENTS.PUBLICATION-7).
  *
  * This does not decide which shape a node is built from. That stays the header the registrar holds,
- * so an author editing a published component's description still sees their edits in the page
- * editor — what is gated here is whether the component may be *introduced* to a page at all.
+ * so an author editing a published component's description still sees their edits in the composition
+ * editor — what is gated here is whether the component may be *introduced* to a composition at all.
  */
 const listComposableComponentHeaders = async (
   readHeader: ComponentHeaderReader = getComponentHeader
-): Promise<ComponentHeader[]> => {
+): Promise<ComposableComponent[]> => {
   const [published, references] = await Promise.all([
     listPublishedComponentUids(),
     listComponentHeaderReferences()
@@ -329,11 +391,25 @@ const listComposableComponentHeaders = async (
   if (published.size === 0) return []
 
   const composableReferences = references.filter(ref => published.has(ref))
-  return presentHeaders(await Promise.all(composableReferences.map(readHeader)))
+  return present(await Promise.all(composableReferences.map(async reference => await composableComponent(reference, readHeader))))
 }
 
-const presentHeaders = (headers: Array<ComponentHeader | null>): ComponentHeader[] =>
-  headers.filter((header): header is ComponentHeader => header !== null)
+const composableComponent = async (reference: string, readHeader: ComponentHeaderReader): Promise<ComposableComponent | null> => {
+  const header = await readHeader(reference)
+  if (header === null || header.type !== 'dynamic') return header
+  return { ...header, ...await listedPublication(header.uid) }
+}
+
+// COMPONENTS.PUBLICATION-7
+const listedPublication = async (uid: string): Promise<Pick<ComposableComponent, 'publication'>> => {
+  const read = await settle(getPublishedComponent(uid))
+  if (!read.ok || read.value === null) return {}
+  const { builds } = read.value
+  return { publication: builds === undefined ? {} : { builds } }
+}
+
+const present = (components: Array<ComposableComponent | null>): ComposableComponent[] =>
+  components.filter((component): component is ComposableComponent => component !== null)
 
 export { publishComponent, getPublishedComponent, listComposableComponentHeaders }
 export type { PublishedComponent }

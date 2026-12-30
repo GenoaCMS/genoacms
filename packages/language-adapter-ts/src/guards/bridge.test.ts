@@ -153,7 +153,8 @@ describe('what the author cannot go around', () => {
     // path runs before it compiles anything, and a fatal diagnostic there refuses the release.
     const result = await adapter.analyze({
       body: 'return arguments[1]("https://elsewhere.test/x")',
-      shape: url
+      shape: url,
+      platform: 'web-esmodule'
     })
 
     expect(result.diagnostics.map(one => (one as { rule?: string }).rule)).toContain('SAST-02')
@@ -180,7 +181,7 @@ describe('the network a component can reach, in total', () => {
    *     passthrough.anything               ──▶ NOT refused; see below
    */
   const analysed = async (body: string) =>
-    await adapter.analyze({ body, shape: url, fetchOrigins: ['https://api.example.com'] })
+    await adapter.analyze({ body, shape: url, platform: 'web-esmodule', fetchOrigins: ['https://api.example.com'] })
 
   const rules = async (body: string) =>
     (await analysed(body)).diagnostics.map(one => (one as { rule?: string }).rule)

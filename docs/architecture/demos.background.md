@@ -76,7 +76,7 @@ part of the key had no line breaks and could not match a file that kept them.
 
 **What the sites share never calls the SDK for them (SITE-2).** `demo-support` holds settings, sentences,
 styles and the bucket's reader.
-*Why:* the demos are read as examples, so how a site hoists the SDK and shows a page stands in the site
+*Why:* the demos are read as examples, so how a site hoists the SDK and shows a composition stands in the site
 itself.
 *Cost:* the same few lines stand in four sites.
 

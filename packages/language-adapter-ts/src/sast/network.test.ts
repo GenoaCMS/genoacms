@@ -17,7 +17,7 @@ import adapter from '../index.js'
 const shape: ComponentShape = { attributes: {}, attributeOrder: [] }
 
 const rulesFor = async (body: string, fetchOrigins: readonly string[] = []): Promise<string[]> => {
-  const result = await adapter.analyze({ body, shape, fetchOrigins })
+  const result = await adapter.analyze({ body, shape, platform: 'web-esmodule', fetchOrigins })
   return [...new Set(result.diagnostics.map(one => (one as { rule?: string }).rule ?? ''))]
 }
 

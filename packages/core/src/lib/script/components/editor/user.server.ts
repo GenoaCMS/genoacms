@@ -1,5 +1,5 @@
 import { requirePermission } from '#lib/script/authorization/enforce.js'
-import { requireNoPublishedDependents } from '../page/tree/dependents.server'
+import { requireNoPublishedDependents } from '../composition/tree/dependents.server'
 import type { AuthContext } from '#lib/script/authorization/context.js'
 import { recordChange } from '#lib/script/activity/record.server.js'
 import type { Component, ComponentDefinition, ComponentReference } from './types'
@@ -8,6 +8,7 @@ import type { SignaturePreview } from '@genoacms/internal/languageAdapter'
 import { getComponentHeader } from '../componentHeader/io.server'
 import { NoSuchComponentError } from './errors'
 import { signatureFor } from './compilation'
+import { addableTargets, chosenTargets, shownTarget, targetsInOrder } from './targets'
 import { chosenLanguage } from './languageChoice'
 import { host } from '#lib/script/host.server.js'
 import {
@@ -21,19 +22,22 @@ import { asComponent, asDynamicComponent } from './io'
 import { settle, settledValue } from '#lib/script/utils.js'
 import {
   saveComponentBody,
+  saveComponentBodyAddingTarget,
+  addTarget,
+  removeTarget,
   undoComponentBody,
   redoComponentBody,
   getComponentDefinitionDepth,
   getComponentDefinitionVersioned,
   type HistoryDepth,
-  type BodySaved
+  type SourceSaved
 } from './editing.server'
 
 /**
  * Dynamic component operations performed **by a user**.
  *
  * The module beside this one is the primary service and stays unprivileged, matching the split used
- * by storage, database, prebuilt components and pages: the CMS reads and writes its own component
+ * by storage, database, prebuilt components and compositions: the CMS reads and writes its own component
  * state during bootstrap and compilation, before any principal exists.
  *
  * Every export here takes an `AuthContext` first and checks a permission before delegating, so
@@ -51,7 +55,7 @@ import {
  *
  * - `components:register` — a component's **existence**: creating one, and deleting it. Deleting
  *   destroys the source and every publication outright, which no amount of authoring should imply,
- *   and creating brings a component into the catalog that pages can then be built on. It is the same
+ *   and creating brings a component into the catalog that compositions can then be built on. It is the same
  *   permission that registers a component whose code lives in the consuming application, because
  *   existence is the same act for both kinds.
  * - `components:code` — **everything a component's source is**: reading it, writing the draft, and
@@ -84,36 +88,20 @@ const getUserComponent = async (ctx: AuthContext, uid: string): Promise<Componen
   return await getComponent(uid)
 }
 
-/**
- * The signature the component's body is wrapped in.
- *
- * Gated with the source rather than with the catalog: it is derived from the shape, which is public
- * enough, but it is only ever shown beside the code and a principal who may not read the code has no
- * page to show it on.
- */
-const getUserComponentSignature = async (
-  ctx: AuthContext,
-  reference: ComponentReference
-): Promise<SignaturePreview> => {
-  requirePermission(ctx, 'components:code')
-  const [definition, header] = await Promise.all([
-    getComponentDefiniton(reference),
-    getComponentHeader(reference)
-  ])
-  if (header === null) throw new NoSuchComponentError(reference, `components/no-such-component: ${reference} does not exist.`)
-  return await signatureOf(definition, header)
-}
-
-const signatureOf = async (definition: ComponentDefinition, header: ComponentHeader): Promise<SignaturePreview> =>
+const signatureOf = async (definition: ComponentDefinition, header: ComponentHeader, target: string): Promise<SignaturePreview> =>
   await signatureFor(definition.language, {
     attributes: header.attributes,
     attributeOrder: header.attributeOrder
-  })
+  }, target)
 
 interface ComponentSource extends HistoryDepth {
   component: Component
   componentDefinition: ComponentDefinition
   version: string
+  /** COMPONENTS.CODE-7: the shown target, all of them in order, and those that can be added. */
+  target: string
+  targets: string[]
+  addable: string[]
   signature: SignaturePreview
 }
 
@@ -125,7 +113,8 @@ interface ComponentSource extends HistoryDepth {
  */
 const openUserComponentSource = async (
   ctx: AuthContext,
-  reference: ComponentReference
+  reference: ComponentReference,
+  requested: string | null = null
 ): Promise<ComponentSource> => {
   requirePermission(ctx, 'components:read')
   requirePermission(ctx, 'components:code')
@@ -137,13 +126,64 @@ const openUserComponentSource = async (
   const header = asDynamicComponent(stored, reference)
   const { definition, version } = settledValue(definitionRead)
   const depth = settledValue(depthRead)
+  const platforms = host.platformsOf(definition.language)
+  const targets = targetsInOrder(definition.targets, platforms)
+  const target = shownTarget(requested, targets)
   return {
     component: asComponent(header),
     componentDefinition: definition,
     version: version ?? '',
-    signature: await signatureOf(definition, header),
+    target,
+    targets,
+    addable: addableTargets(definition.targets, platforms),
+    signature: await signatureOf(definition, header, target),
     ...depth
   }
+}
+
+interface TargetPreview {
+  platform: string
+  body: string
+  signature: SignaturePreview
+}
+
+interface ComponentTargets {
+  language: string
+  targets: TargetPreview[]
+  addable: string[]
+  version: string | undefined
+}
+
+// AGENT.TOOL-31
+const readUserComponentTargets = async (ctx: AuthContext, reference: ComponentReference): Promise<ComponentTargets> => {
+  requirePermission(ctx, 'components:code')
+  const [{ definition, version }, stored] = await Promise.all([
+    getComponentDefinitionVersioned(reference),
+    getComponentHeader(reference)
+  ])
+  const header = asDynamicComponent(stored, reference)
+  const platforms = host.platformsOf(definition.language)
+  const targets = await Promise.all(targetsInOrder(definition.targets, platforms).map(async platform => ({
+    platform,
+    body: definition.targets[platform].body,
+    signature: await signatureOf(definition, header, platform)
+  })))
+  return { language: definition.language, targets, addable: addableTargets(definition.targets, platforms), version }
+}
+
+/** The signature of one target of a component. */
+const getUserComponentSignature = async (
+  ctx: AuthContext,
+  reference: ComponentReference,
+  target: string
+): Promise<SignaturePreview> => {
+  requirePermission(ctx, 'components:code')
+  const [definition, header] = await Promise.all([
+    getComponentDefiniton(reference),
+    getComponentHeader(reference)
+  ])
+  if (header === null) throw new NoSuchComponentError(reference, `components/no-such-component: ${reference} does not exist.`)
+  return await signatureOf(definition, header, target)
 }
 
 const getUserComponentDefinition = async (
@@ -164,37 +204,65 @@ const getUserComponentDefinitionVersioned = async (
 }
 
 /**
- * Brings a coded component into existence.
- *
- * **A component's name is unconstrained**, and that is new. It used to have to be an identifier,
- * because it was the entry function the author's source had to declare and export — so a component
- * called `my-hero` could be created and never published, and the only error it could ever produce
- * was that no such function existed. The CMS emits the entry function now, under a fixed name of
- * its own, so a component's name is a label a person reads and nothing else.
+ * Brings a coded component into existence. Its name is a label a person reads, and is not
+ * constrained.
  */
-const createUserComponent = async (ctx: AuthContext, name: string, language?: string): Promise<string> =>
+const createUserComponent = async (ctx: AuthContext, name: string, language?: string, targets?: readonly string[]): Promise<string> =>
   await recordChange(ctx, 'component.register', uid => ({ component: uid, name }), { name }, async () => {
     requirePermission(ctx, 'components:register')
-    // COMPONENTS.CODE-6, COMPONENTS.CATALOG-11
-    return await createComponent(name, chosenLanguage(language, host.languages))
+    // COMPONENTS.CODE-6, COMPONENTS.CATALOG-6, COMPONENTS.CATALOG-11
+    const chosen = chosenLanguage(language, host.languages)
+    return await createComponent(name, chosen, chosenTargets(targets, host.platformsOf(chosen)))
   })
 
 /**
- * Writes the draft, and records a step that can be undone.
+ * Writes the draft of one target, and records a step that can be undone.
  *
- * Takes a **body** rather than an updater. The updater form let a caller rewrite any member of the
- * stored definition — including `publishedBody` and `lastPublicationId`, which say what a component
- * has released — through a permission meant for authoring. Narrowing it to the one member an author
- * edits makes the reachable set of writes the same as the intended one.
+ * Takes a **body** rather than an updater, so that the reachable set of writes is the intended one.
  */
 const saveUserComponentBody = async (
   ctx: AuthContext,
   reference: ComponentReference,
+  target: string,
   body: string,
   version: string
-): Promise<BodySaved> => await recordChange(ctx, 'component.source.save', { component: reference }, { component: reference }, async () => {
+): Promise<SourceSaved> => await recordChange(ctx, 'component.source.save', { component: reference }, { component: reference }, async () => {
   requirePermission(ctx, 'components:code')
-  return await saveComponentBody(reference, body, version)
+  return await saveComponentBody(reference, target, body, version)
+})
+
+// AGENT.TOOL-31
+const saveUserComponentBodyAddingTarget = async (
+  ctx: AuthContext,
+  reference: ComponentReference,
+  target: string,
+  body: string,
+  version: string
+): Promise<SourceSaved> => await recordChange(ctx, 'component.source.save', { component: reference }, { component: reference }, async () => {
+  requirePermission(ctx, 'components:code')
+  return await saveComponentBodyAddingTarget(reference, target, body, version)
+})
+
+// COMPONENTS.CODE-4, ACTIVITY.RECORD-1
+const addUserComponentTarget = async (
+  ctx: AuthContext,
+  reference: ComponentReference,
+  target: string,
+  version: string
+): Promise<SourceSaved> => await recordChange(ctx, 'component.target.add', { component: reference, target }, { component: reference, target }, async () => {
+  requirePermission(ctx, 'components:code')
+  return await addTarget(reference, target, version)
+})
+
+// COMPONENTS.CODE-4, ACTIVITY.RECORD-1
+const removeUserComponentTarget = async (
+  ctx: AuthContext,
+  reference: ComponentReference,
+  target: string,
+  version: string
+): Promise<SourceSaved> => await recordChange(ctx, 'component.target.remove', { component: reference, target }, { component: reference, target }, async () => {
+  requirePermission(ctx, 'components:code')
+  return await removeTarget(reference, target, version)
 })
 
 /**
@@ -259,7 +327,11 @@ export {
   createUserComponent,
   getUserComponentSignature,
   openUserComponentSource,
+  readUserComponentTargets,
   saveUserComponentBody,
+  saveUserComponentBodyAddingTarget,
+  addUserComponentTarget,
+  removeUserComponentTarget,
   undoUserComponentBody,
   redoUserComponentBody,
   getUserComponentDefinitionDepth,

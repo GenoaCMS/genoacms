@@ -63,6 +63,6 @@ describe('declared agents at load', () => {
       expect(refused, permission).toHaveLength(1)
     }
     clearLoadCache()
-    expect(await issuesOf(configWithAgentAssignedRoleGranting('pages:read'))).toEqual([])
+    expect(await issuesOf(configWithAgentAssignedRoleGranting('compositions:read'))).toEqual([])
   })
 })

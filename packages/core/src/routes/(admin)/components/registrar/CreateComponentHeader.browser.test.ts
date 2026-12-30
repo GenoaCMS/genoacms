@@ -18,8 +18,10 @@ afterEach(() => {
   createComponent.mockClear()
 })
 
+const asLanguage = (given: unknown): unknown => typeof given === 'string' ? { name: given, platforms: ['web-esmodule'] } : given
+
 async function openDialog (languages: string[]): Promise<void> {
-  mounted = mount(CreateComponentHeader as unknown as Component<Record<string, unknown>>, { target: document.body, props: { languages } })
+  mounted = mount(CreateComponentHeader as unknown as Component<Record<string, unknown>>, { target: document.body, props: { languages: languages.map(asLanguage) } })
   flushSync()
   await page.getByRole('button', { name: 'Register component' }).click()
   await page.getByLabelText('Component name:').fill('Hero')
@@ -85,5 +87,45 @@ describe('the language in the register dialog', () => {
     await expect.element(languageChoice()).not.toBeInTheDocument()
     await create()
     expect(createComponent.mock.calls).toStrictEqual([[{ name: 'Hero', type: 'prebuilt' }]])
+  })
+})
+
+interface Language { name: string, platforms: string[] }
+
+async function openDialogOf (languages: Language[]): Promise<void> {
+  await openDialog(languages as unknown as string[])
+}
+
+const targetChoice = () => page.getByRole('group', { name: 'Targets' })
+const target = (platform: string) => page.getByRole('checkbox', { name: platform, exact: true })
+
+describe('the targets in the register dialog', () => {
+  it('COMPONENTS.CATALOG-6, COMPONENTS.CODE-7: the dialog asks for targets, the first one checked', async () => {
+    await openDialogOf([{ name: 'test', platforms: ['first', 'second'] }])
+
+    await codeItHere()
+
+    await expect.element(targetChoice()).toBeVisible()
+    await expect.element(target('first')).toBeChecked()
+    await expect.element(target('second')).not.toBeChecked()
+
+    await target('first').click()
+    await create()
+    expect(createComponent).not.toHaveBeenCalled()
+
+    await target('second').click()
+    await create()
+    expect(createComponent.mock.calls).toStrictEqual([[{ name: 'Hero', type: 'dynamic', targets: ['second'] }]])
+  })
+
+  it('COMPONENTS.CATALOG-6, COMPONENTS.CODE-7: with one platform the dialog does not ask', async () => {
+    await openDialogOf([{ name: 'test', platforms: ['first'] }])
+    await codeItHere()
+
+    await expect.element(targetChoice()).not.toBeInTheDocument()
+    await expect.element(target('first')).not.toBeInTheDocument()
+    await create()
+
+    expect(createComponent.mock.calls).toStrictEqual([[{ name: 'Hero', type: 'dynamic' }]])
   })
 })

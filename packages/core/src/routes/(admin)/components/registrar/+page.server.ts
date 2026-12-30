@@ -11,7 +11,7 @@ export const load = async ({ locals }) => {
   const componentEntries = await listUserComponentHeaders(requireAuthContext(locals))
   return {
     componentEntries,
-    languages: [...host.languages]
+    languages: host.languages.map(name => ({ name, platforms: [...host.platformsOf(name)] }))
   }
 }
 

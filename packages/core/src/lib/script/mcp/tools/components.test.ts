@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { memory } from '#lib/script/testing/memoryStorage.js'
-import { attribute, header, node, pageEntry } from '#lib/script/testing/components.js'
-import { publicationIdOf, storeComponent, storePublishedComponent, storePage, storeTreePinning, storedHeader, storedDefinition, storedPage, readFlatted, headerPath, headerHistoryPath, definitionPath, definitionHistoryPath, pointerPath, entryPath } from '#lib/script/testing/componentStorage.js'
-import { captureConsole } from '#lib/script/testing/host.js'
+import { attribute, header, node, compositionEntry } from '#lib/script/testing/components.js'
+import { publicationIdOf, storeComponent, storePublishedComponent, storeComposition, storeTreePinning, storedHeader, storedDefinition, storedComposition, readFlatted, headerPath, headerHistoryPath, definitionPath, definitionHistoryPath, pointerPath, entryPath } from '#lib/script/testing/componentStorage.js'
+import { captureConsole, setLoggingAdapter, clearLoggingAdapter } from '#lib/script/testing/host.js'
+import { createTestLanguage, signatureText, storeTargets, targetOf, type TestLanguage } from '#lib/script/testing/testLanguage.js'
 import { callTool, useTool } from '#lib/script/testing/mcp.js'
 import { principal } from '#lib/script/testing/requests.js'
 
@@ -10,13 +11,16 @@ vi.setConfig({ testTimeout: 30_000 })
 
 vi.mock('#lib/script/storage/providers.server.js', async () => (await import('#lib/script/testing/memoryStorage.js')).memoryProviders)
 vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
-const hosting = vi.hoisted(() => ({ multilingual: false }))
+const hosting = vi.hoisted(() => ({ multilingual: false, testLanguage: undefined as unknown }))
 vi.mock('#lib/script/host.server.js', async (importOriginal) => {
   const { host } = await importOriginal<typeof import('#lib/script/host.server.js')>()
   const { switchedHost, withSecondLanguage } = await import('#lib/script/testing/languages.js')
   const other = { language: 'other', platforms: ['web-esmodule'], emitSignature: () => ({ text: 'other signature', diagnostics: [] }) }
   const multilingual = withSecondLanguage(host, async () => ({ default: { create: () => other } }))
-  return { host: switchedHost(() => hosting.multilingual ? multilingual : host) }
+  const { withDeclarations } = await import('#lib/script/testing/host.js')
+  const { withTestLanguage } = await import('#lib/script/testing/testLanguage.js')
+  const tested = withDeclarations(withTestLanguage(host, () => (hosting.testLanguage as TestLanguage).adapter))
+  return { host: switchedHost(() => hosting.testLanguage !== undefined ? tested : hosting.multilingual ? multilingual : host) }
 })
 const policyState = vi.hoisted(() => ({ damaged: false }))
 
@@ -31,7 +35,7 @@ vi.mock('#lib/script/securityPolicy/policy.server.js', async (importOriginal) =>
 
 const EVERY_PERMISSION = [
   'components:read', 'components:register', 'components:modify', 'components:code',
-  'pages:read', 'pages:content_edit', 'pages:structure_edit', 'pages:publish', 'pages:delete'
+  'compositions:read', 'compositions:content_edit', 'compositions:structure_edit', 'compositions:publish', 'compositions:delete'
 ] as const
 
 const agent = principal([...EVERY_PERMISSION], 'agent:site-builder')
@@ -47,17 +51,18 @@ const CHILDREN = section.attributeOrder[0]
 
 const headerVersion = (uid: string): string => memory.versionOf(headerPath(uid)) as string
 const sourceVersion = (uid: string): string => memory.versionOf(definitionPath(uid)) as string
-const pageVersion = (name: string): string => memory.versionOf(entryPath(name)) as string
+const compositionVersion = (name: string): string => memory.versionOf(entryPath(name)) as string
 const historyLength = (path: string): number => readFlatted(path)?.history?.length ?? 0
 
 beforeEach(() => {
   policyState.damaged = false
   hosting.multilingual = false
+  hosting.testLanguage = undefined
   memory.clear()
   storePublishedComponent(card)
   storeComponent(source, 'return heading')
   storePublishedComponent(section)
-  storePage(pageEntry('home', 'root', [node('root', section, { [CHILDREN]: ['c1'] }), node('c1', card, { [HEADING]: 'hello' })]))
+  storeComposition(compositionEntry('home', 'root', [node('root', section, { [CHILDREN]: ['c1'] }), node('c1', card, { [HEADING]: 'hello' })]))
 })
 
 type ToolCall = [string, readonly string[], () => Record<string, unknown>]
@@ -109,7 +114,7 @@ describe('component tools', () => {
 
     const dynamic = await useTool(agent, 'create_component', { name: 'Script', type: 'dynamic' })
     expect(storedHeader(dynamic.uid)).toMatchObject({ type: 'dynamic', name: 'Script' })
-    expect(storedDefinition(dynamic.uid)).toMatchObject({ uid: dynamic.uid, language: 'typescript', body: '' })
+    expect(storedDefinition(dynamic.uid)).toMatchObject({ uid: dynamic.uid, language: 'typescript', targets: { 'web-esmodule': { body: '' } } })
   })
 
   it('AGENT.TOOL-3, COMPONENTS.CODE-6: an agent creates a component in a language', async () => {
@@ -199,22 +204,23 @@ describe('component tools', () => {
 
   it('AGENT.TOOL-5: the source is read and saved with its signature, prebuilt refused', async () => {
     const read = await useTool(agent, 'get_component_source', { uid: source.uid })
-    expect(read).toMatchObject({ language: 'typescript', body: 'return heading', version: sourceVersion(source.uid) })
-    expect(typeof read.signature.text).toBe('string')
-    expect(read.signature.text).toContain('heading')
-    expect(Array.isArray(read.signature.diagnostics)).toBe(true)
+    expect(read).toMatchObject({ language: 'typescript', targets: [{ platform: 'web-esmodule', body: 'return heading' }], version: sourceVersion(source.uid) })
+    const [{ signature }] = read.targets
+    expect(typeof signature.text).toBe('string')
+    expect(signature.text).toContain('heading')
+    expect(Array.isArray(signature.diagnostics)).toBe(true)
 
-    const saved = await useTool(agent, 'save_component_source', { uid: source.uid, version: read.version, body: 'return heading + "!"' })
+    const saved = await useTool(agent, 'save_component_source', { uid: source.uid, version: read.version, target: 'web-esmodule', body: 'return heading + "!"' })
     expect(saved.version).toBe(sourceVersion(source.uid))
     expect(saved.version).not.toBe(read.version)
-    expect(saved.signature).toEqual(read.signature)
-    expect(storedDefinition(source.uid)).toMatchObject({ body: 'return heading + "!"', publishedBody: '', publishedSignature: '' })
+    expect(saved.signature).toEqual(signature)
+    expect(storedDefinition(source.uid)).toMatchObject({ targets: { 'web-esmodule': { body: 'return heading + "!"', publishedBody: '', publishedSignature: '' } } })
 
     const refusal = `components/no-such-component: ${card.uid} is a prebuilt component.`
     const readPrebuilt = await callTool(agent, 'get_component_source', { uid: card.uid })
     expect(readPrebuilt.isError).toBe(true)
     expect(readPrebuilt.text.startsWith(refusal), readPrebuilt.text).toBe(true)
-    const savePrebuilt = await callTool(agent, 'save_component_source', { uid: card.uid, version: headerVersion(card.uid), body: 'return 1' })
+    const savePrebuilt = await callTool(agent, 'save_component_source', { uid: card.uid, version: headerVersion(card.uid), target: 'web-esmodule', body: 'return 1' })
     expect(savePrebuilt.isError).toBe(true)
     expect(savePrebuilt.text.startsWith(refusal), savePrebuilt.text).toBe(true)
   })
@@ -231,7 +237,7 @@ describe('component tools', () => {
     expect(again).toMatchObject({ isError: true, text: "Nothing has changed since the last publication: neither the component's description nor, where it has one, its code." })
   })
 
-  it('AGENT.TOOL-7: a component a published page pins is not deleted', async () => {
+  it('AGENT.TOOL-7: a component a published composition pins is not deleted', async () => {
     storeTreePinning('home', card.uid)
 
     const refused = await callTool(agent, 'delete_component', { uid: card.uid })
@@ -254,22 +260,22 @@ describe('component tools', () => {
     })
     expect(historyLength(headerHistoryPath(card.uid))).toBe(1)
 
-    await useTool(agent, 'save_component_source', { uid: source.uid, version: sourceVersion(source.uid), body: 'return heading + 1' })
+    await useTool(agent, 'save_component_source', { uid: source.uid, version: sourceVersion(source.uid), target: 'web-esmodule', body: 'return heading + 1' })
     expect(historyLength(definitionHistoryPath(source.uid))).toBe(1)
 
-    const pageSteps = (): number => storedPage('home').history.length
-    const added = await useTool(agent, 'add_node', { page: 'home', version: pageVersion('home'), parent: 'root', slot: CHILDREN, component: card.uid })
-    expect(pageSteps()).toBe(1)
-    await useTool(agent, 'set_values', { page: 'home', version: pageVersion('home'), node: 'c1', values: { [HEADING]: 'changed' } })
-    expect(pageSteps()).toBe(2)
-    await useTool(agent, 'move_node', { page: 'home', version: pageVersion('home'), node: added.node, parent: 'root', slot: CHILDREN, position: 0 })
-    expect(pageSteps()).toBe(3)
-    await useTool(agent, 'remove_node', { page: 'home', version: pageVersion('home'), node: added.node })
-    expect(pageSteps()).toBe(4)
+    const compositionSteps = (): number => storedComposition('home').history.length
+    const added = await useTool(agent, 'add_node', { composition: 'home', version: compositionVersion('home'), parent: 'root', slot: CHILDREN, component: card.uid })
+    expect(compositionSteps()).toBe(1)
+    await useTool(agent, 'set_values', { composition: 'home', version: compositionVersion('home'), node: 'c1', values: { [HEADING]: 'changed' } })
+    expect(compositionSteps()).toBe(2)
+    await useTool(agent, 'move_node', { composition: 'home', version: compositionVersion('home'), node: added.node, parent: 'root', slot: CHILDREN, position: 0 })
+    expect(compositionSteps()).toBe(3)
+    await useTool(agent, 'remove_node', { composition: 'home', version: compositionVersion('home'), node: added.node })
+    expect(compositionSteps()).toBe(4)
   })
 
   it('AGENT.TOOL-17: every tool demands its permissions', async () => {
-    const ADD = { page: 'home', parent: 'root', slot: CHILDREN, component: card.uid }
+    const ADD = { composition: 'home', parent: 'root', slot: CHILDREN, component: card.uid }
     const calls: ToolCall[] = [
       ['list_components', ['components:read'], () => ({})],
       ['get_component', ['components:read'], () => ({ uid: card.uid })],
@@ -277,27 +283,27 @@ describe('component tools', () => {
       ['delete_component', ['components:register'], () => ({ uid: card.uid })],
       ['update_component', ['components:modify'], () => ({ uid: card.uid, version: headerVersion(card.uid), name: 'Renamed', attributes: [] })],
       ['get_component_source', ['components:code'], () => ({ uid: source.uid })],
-      ['save_component_source', ['components:code'], () => ({ uid: source.uid, version: sourceVersion(source.uid), body: 'return 1' })],
+      ['save_component_source', ['components:code'], () => ({ uid: source.uid, version: sourceVersion(source.uid), target: 'web-esmodule', body: 'return 1' })],
       ['publish_component', ['components:modify'], () => ({ uid: card.uid, note: '' })],
       ['publish_component', ['components:modify', 'components:code'], () => ({ uid: source.uid, note: '' })],
-      ['list_pages', ['pages:read'], () => ({})],
-      ['get_page', ['pages:read'], () => ({ name: 'home' })],
-      ['create_page', ['pages:read', 'pages:structure_edit'], () => ({ name: 'about', component: card.uid })],
-      ['add_node', ['pages:read', 'pages:structure_edit'], () => ({ ...ADD, version: pageVersion('home') })],
-      ['move_node', ['pages:read', 'pages:structure_edit'], () => ({ page: 'home', version: pageVersion('home'), node: 'c1', parent: 'root', slot: CHILDREN, position: 0 })],
-      ['remove_node', ['pages:read', 'pages:structure_edit'], () => ({ page: 'home', version: pageVersion('home'), node: 'c1' })],
-      ['set_values', ['pages:read', 'pages:content_edit'], () => ({ page: 'home', version: pageVersion('home'), node: 'c1', values: { [HEADING]: 'changed' } })],
-      ['set_preview_url', ['pages:read', 'pages:content_edit'], () => ({ page: 'home', version: pageVersion('home'), url: 'https://example.com/home' })],
-      ['build_page', ['pages:read', 'pages:content_edit', 'pages:publish'], () => ({ page: 'home' })],
-      ['delete_page', ['pages:delete'], () => ({ page: 'home' })]
+      ['list_compositions', ['compositions:read'], () => ({})],
+      ['get_composition', ['compositions:read'], () => ({ name: 'home' })],
+      ['create_composition', ['compositions:read', 'compositions:structure_edit'], () => ({ name: 'about', component: card.uid })],
+      ['add_node', ['compositions:read', 'compositions:structure_edit'], () => ({ ...ADD, version: compositionVersion('home') })],
+      ['move_node', ['compositions:read', 'compositions:structure_edit'], () => ({ composition: 'home', version: compositionVersion('home'), node: 'c1', parent: 'root', slot: CHILDREN, position: 0 })],
+      ['remove_node', ['compositions:read', 'compositions:structure_edit'], () => ({ composition: 'home', version: compositionVersion('home'), node: 'c1' })],
+      ['set_values', ['compositions:read', 'compositions:content_edit'], () => ({ composition: 'home', version: compositionVersion('home'), node: 'c1', values: { [HEADING]: 'changed' } })],
+      ['set_preview_url', ['compositions:read', 'compositions:content_edit'], () => ({ composition: 'home', version: compositionVersion('home'), url: 'https://example.com/home' })],
+      ['build_composition', ['compositions:read', 'compositions:content_edit', 'compositions:publish'], () => ({ composition: 'home' })],
+      ['delete_composition', ['compositions:delete'], () => ({ composition: 'home' })]
     ]
 
     await expectEachPermissionDemanded(calls)
   })
 
-  it('AGENT.TOOL-17: set_webhook_urls needs pages:read and pages:publish', async () => {
+  it('AGENT.TOOL-17: set_webhook_urls needs compositions:read and compositions:publish', async () => {
     await expectEachPermissionDemanded([
-      ['set_webhook_urls', ['pages:read', 'pages:publish'], () => ({ page: 'home', version: pageVersion('home'), urls: ['https://hooks.test/h'] })]
+      ['set_webhook_urls', ['compositions:read', 'compositions:publish'], () => ({ composition: 'home', version: compositionVersion('home'), urls: ['https://hooks.test/h'] })]
     ])
   })
 })
@@ -401,5 +407,121 @@ describe('component tools and prop names', () => {
       expect(outcome.isError, type).toBe(true)
       expect(outcome.text.startsWith('components/missing-prop-name:'), outcome.text).toBe(true)
     }
+  })
+})
+
+const WITH_TARGETS = '7d2e8f63-7a5f-4a58-8e1f-2b3c4d5e6f70'
+const coder = principal([...EVERY_PERMISSION], 'agent:coder')
+
+describe('component tools and targets', () => {
+  let records: Array<{ payload: unknown }> = []
+
+  const recordedActions = (): string[] => records.map(record => (record.payload as { payload: { action: string } }).payload.action)
+
+  beforeEach(() => {
+    records = []
+    hosting.testLanguage = createTestLanguage()
+    setLoggingAdapter({ write: async (record) => { records.push(record) } })
+    memory.set(headerPath(WITH_TARGETS), JSON.stringify(header(WITH_TARGETS, 'Ghost', [], 'dynamic')))
+    storeTargets(WITH_TARGETS, { first: targetOf('one') })
+  })
+
+  afterEach(() => { clearLoggingAdapter() })
+
+  it('AGENT.TOOL-31, AGENT.TOOL-5: an agent reads every target and what can be added', async () => {
+    const read = await useTool(coder, 'get_component_source', { uid: WITH_TARGETS })
+
+    expect(read).toEqual({
+      language: 'test',
+      targets: [{ platform: 'first', body: 'one', signature: { text: signatureText('first'), diagnostics: [] } }],
+      platforms: ['second'],
+      version: sourceVersion(WITH_TARGETS)
+    })
+  })
+
+  it('AGENT.TOOL-31: saving a target the component lacks adds it in one step', async () => {
+    const saved = await useTool(coder, 'save_component_source', { uid: WITH_TARGETS, version: sourceVersion(WITH_TARGETS), target: 'second', body: 'two' })
+
+    expect(storedDefinition(WITH_TARGETS).targets).toEqual({ first: targetOf('one'), second: targetOf('two') })
+    expect(saved).toEqual({ version: sourceVersion(WITH_TARGETS), signature: { text: signatureText('second'), diagnostics: [] } })
+    expect(historyLength(definitionHistoryPath(WITH_TARGETS))).toBe(1)
+    expect(recordedActions()).toEqual(['component.source.save'])
+  })
+
+  it.each([
+    {
+      name: 'saving an unknown one',
+      held: { first: targetOf('one') },
+      tool: 'save_component_source',
+      args: { target: 'third', body: 'x' },
+      text: 'components/unknown-target: third'
+    },
+    {
+      name: 'saving without target',
+      held: { first: targetOf('one') },
+      tool: 'save_component_source',
+      args: { body: 'x' },
+      text: 'tools/invalid-arguments: #/target does not match #/required'
+    },
+    {
+      name: 'removing the last',
+      held: { first: targetOf('one') },
+      tool: 'remove_component_target',
+      args: { target: 'first' },
+      text: 'components/target-required: a dynamic component needs at least one target.'
+    },
+    {
+      name: 'removing one it lacks',
+      held: { first: targetOf('one') },
+      tool: 'remove_component_target',
+      args: { target: 'second' },
+      text: 'components/unknown-target: second'
+    }
+  ])('AGENT.TOOL-31, AGENT.ENDPOINT-4: refusals of targets: $name', async ({ held, tool, args, text }) => {
+    storeTargets(WITH_TARGETS, held)
+    const before = memory.snapshot()
+
+    const outcome = await callTool(coder, tool, { uid: WITH_TARGETS, version: sourceVersion(WITH_TARGETS), ...args })
+
+    expect(outcome).toMatchObject({ isError: true, text })
+    expect(memory.snapshot()).toEqual(before)
+  })
+
+  it('AGENT.TOOL-31: removing a target takes it out in one step', async () => {
+    storeTargets(WITH_TARGETS, { first: targetOf('one'), second: targetOf('two') })
+
+    const removed = await useTool(coder, 'remove_component_target', { uid: WITH_TARGETS, version: sourceVersion(WITH_TARGETS), target: 'second' })
+
+    expect(removed).toEqual({ version: sourceVersion(WITH_TARGETS) })
+    expect(storedDefinition(WITH_TARGETS).targets).toEqual({ first: targetOf('one') })
+    expect(historyLength(definitionHistoryPath(WITH_TARGETS))).toBe(1)
+    expect(recordedActions()).toEqual(['component.target.remove'])
+  })
+
+  it('AGENT.TOOL-3, AGENT.TOOL-31: a component is created with targets', async () => {
+    const created = await useTool(coder, 'create_component', { name: 'Multi', type: 'dynamic', language: 'test', targets: ['second', 'first'] })
+
+    expect(storedDefinition(created.uid).targets).toEqual({ first: targetOf(''), second: targetOf('') })
+  })
+
+  it('AGENT.TOOL-3, AGENT.TOOL-31: a component is not created with an unknown target', async () => {
+    const before = memory.snapshot()
+
+    const outcome = await callTool(coder, 'create_component', { name: 'Multi', type: 'dynamic', language: 'test', targets: ['third'] })
+
+    expect(outcome).toMatchObject({ isError: true, text: 'components/unknown-target: third' })
+    expect(memory.snapshot()).toEqual(before)
+  })
+
+  it('AGENT.TOOL-31, AGENT.TOOL-17: removing a target needs components:code', async () => {
+    storeTargets(WITH_TARGETS, { first: targetOf('one'), second: targetOf('two') })
+    const lacking = principal(EVERY_PERMISSION.filter(permission => permission !== 'components:code'), 'agent:coder')
+    const before = memory.snapshot()
+
+    const outcome = await callTool(lacking, 'remove_component_target', { uid: WITH_TARGETS, version: sourceVersion(WITH_TARGETS), target: 'second' })
+
+    expect(outcome.isError).toBe(true)
+    expect(outcome.text.startsWith('permission-denied:'), outcome.text).toBe(true)
+    expect(memory.snapshot()).toEqual(before)
   })
 })

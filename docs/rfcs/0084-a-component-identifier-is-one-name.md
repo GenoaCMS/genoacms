@@ -39,7 +39,7 @@ whether it comes in a request, from an agent or from a stored object. The identi
 Any other names something that does not exist. Each operation answers as it does for one, and core reads,
 writes and deletes no object for it.
 
-COMPONENTS.PAGE-11 already says that a page name is never put through a path library. The published tree's path now
+COMPONENTS.COMPOSITION-11 already says that a page name is never put through a path library. The published tree's path now
 follows it (COMPONENTS.F-39).
 
 ### Scenarios
@@ -118,7 +118,7 @@ empty one. Five have a character that is not allowed, such as a line break or a 
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `COMPONENTS.PAGE-11: the name %s is appended as given` | Two names with `..` | The path of its tree is built | `.genoacms/pages/readables/` and the name, unchanged |
+| `COMPONENTS.COMPOSITION-11: the name %s is appended as given` | Two names with `..` | The path of its tree is built | `.genoacms/pages/readables/` and the name, unchanged |
 
 ## Steps
 

@@ -11,18 +11,18 @@ interface NodeSpec {
 const node = (component: string, values: Record<string, Value> = {}, slots: Record<string, readonly NodeSpec[]> = {}): NodeSpec =>
   ({ component, values, slots })
 
-const PAGE_NAME = 'siteHome'
+const COMPOSITION_NAME = 'siteHome'
 
 const feature = (tag: string, title: string, body: string): NodeSpec => node('siteFeature', { tag, title, body })
 const crew = (name: string, role: string, talk: string): NodeSpec => node('siteSpeaker', { name, role, photo: '', talk })
 const faq = (question: string, answer: string): NodeSpec => node('siteFaq', { question, answer })
 
-const PAGE: NodeSpec = node('sitePage', {
+const COMPOSITION: NodeSpec = node('sitePage', {
   brand: 'Sagittarius Line',
   tagline: 'The Core Run · 26,000 light-years',
   ctaLabel: 'Reserve a berth',
   ctaLink: '#berths',
-  footer: 'Sagittarius Line and the starship Blackgazer are fictional, made up to demonstrate GenoaCMS. The astronomy is real.\nHero image: the Pillars of Creation in the Eagle Nebula, by NASA, ESA, CSA and STScI (CC BY 4.0), served from the CMS public bucket.\n© 2026 Sagittarius Line. Every page here is signed by the CMS and verified in your browser.'
+  footer: 'Sagittarius Line and the starship Blackgazer are fictional, made up to demonstrate GenoaCMS. The astronomy is real.\nHero image: the Pillars of Creation in the Eagle Nebula, by NASA, ESA, CSA and STScI (CC BY 4.0), served from the CMS public bucket.\n© 2026 Sagittarius Line. Every composition here is signed by the CMS and verified in your browser.'
 }, {
   body: [
     node('siteHero', {
@@ -157,5 +157,5 @@ const PAGE: NodeSpec = node('sitePage', {
   ]
 })
 
-export { PAGE, PAGE_NAME }
+export { COMPOSITION, COMPOSITION_NAME }
 export type { NodeSpec, Value }

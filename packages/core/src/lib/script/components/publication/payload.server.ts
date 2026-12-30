@@ -14,7 +14,7 @@ import {
  * Signing a publication.
  *
  * The same envelope, the same current subordinate key and the same verification path as an
- * authorization manifest and a page tree. Nothing here is specific to components except the document
+ * authorization manifest and a composition tree. Nothing here is specific to components except the document
  * type — which is the point: a consumer that can verify one document can verify all of them.
  *
  * ## One signature per release, where there were two

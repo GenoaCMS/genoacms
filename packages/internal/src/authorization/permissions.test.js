@@ -31,11 +31,11 @@ const declared = [
   'components:register',
   'components:modify',
   'components:code',
-  'pages:read',
-  'pages:content_edit',
-  'pages:structure_edit',
-  'pages:publish',
-  'pages:delete',
+  'compositions:read',
+  'compositions:content_edit',
+  'compositions:structure_edit',
+  'compositions:publish',
+  'compositions:delete',
   'config:users:manage',
   'config:roles:manage',
   'config:keys:manage',
@@ -80,19 +80,29 @@ describe('isPermission', () => {
     expect(permissions).toHaveLength(20)
   })
 
+  it.each([
+    { name: 'pages:read' },
+    { name: 'pages:content_edit' },
+    { name: 'pages:structure_edit' },
+    { name: 'pages:publish' },
+    { name: 'pages:delete' }
+  ])('ACCESS.GRANT-1: the permissions of pages are gone: $name', ({ name }) => {
+    expect(isPermission(name)).toBe(false)
+  })
+
   it('accepts every declared permission', () => {
     for (const permission of permissions) expect(isPermission(permission)).toBe(true)
   })
 
   it('rejects a string that is not one', () => {
-    expect(isPermission('pages:launch_missiles')).toBe(false)
+    expect(isPermission('compositions:launch_missiles')).toBe(false)
   })
 
   it('rejects a near miss', () => {
     // Configuration and stored manifests are both hand-editable; a typo must not widen into a
     // granted permission.
-    expect(isPermission('pages:publish ')).toBe(false)
-    expect(isPermission('PAGES:PUBLISH')).toBe(false)
+    expect(isPermission('compositions:publish ')).toBe(false)
+    expect(isPermission('COMPOSITIONS:PUBLISH')).toBe(false)
     expect(isPermission('')).toBe(false)
   })
 
@@ -133,7 +143,7 @@ describe('scoping', () => {
 
     // Unreachable through the types; a runtime backstop rather than a cast that would keep
     // compiling if the taxonomy disagreed.
-    expect(() => getResourceScope('pages:read')).toThrow(/permission-scope-mismatch/)
+    expect(() => getResourceScope('compositions:read')).toThrow(/permission-scope-mismatch/)
   })
 
   it('only ever scopes a permission to a resource kind matching its domain', () => {

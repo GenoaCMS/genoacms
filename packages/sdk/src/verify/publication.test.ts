@@ -4,12 +4,14 @@ import {
 } from './publication.js'
 import * as publications from './publication.js'
 import type { JsonValue } from './canonical.js'
+import { Verifier, publicationPath } from './client.js'
+import * as keys from '../../test/keyManifests.js'
 
 /**
  * Reading a verified payload as a publication.
  *
  * Signature verification is `client.test.ts`'s. What is left here is everything a valid signature
- * does not settle: whether the payload is shaped like a publication, whether it is the one the page
+ * does not settle: whether the payload is shaped like a publication, whether it is the one the composition
  * pinned, and whether this runtime can run what it carries.
  *
  * ## What the merge changed about this file
@@ -28,7 +30,7 @@ import type { JsonValue } from './canonical.js'
 const bundle = (over: Record<string, unknown> = {}) => ({
   platform: 'web-esmodule',
   executableCode: 'export default function component () { return 1 }',
-  compiledAt: 1_700_000_001_000,
+  encoding: 'text', platformBound: true, compiledAt: 1_700_000_001_000,
   ceilings: { maxFuel: 1_000_000, maxDepth: 100, maxAllocation: 10_000_000 },
   ...over
 })
@@ -199,10 +201,10 @@ describe('the two rules the merge brought inside one document', () => {
   })
 })
 
-describe('checking a publication against what the page pinned', () => {
+describe('checking a publication against what the composition pinned', () => {
   const pin = { uid: 'component-1', publicationId: 'publication-2' }
 
-  it('SDK.PUBLICATION-1: accepts the publication the page pinned', () => {
+  it('SDK.PUBLICATION-1: accepts the publication the composition pinned', () => {
     expect(matchesPin(read(publication()), pin)).toMatchObject({ ok: true })
   })
 
@@ -220,7 +222,7 @@ describe('checking a publication against what the page pinned', () => {
     expect(!result.ok && result.reason).toContain('publication-wrong-component')
   })
 
-  it('SDK.PUBLICATION-1: refuses a kind the page did not claim', () => {
+  it('SDK.PUBLICATION-1: refuses a kind the composition did not claim', () => {
     // Two documents, two signatures, made at different times. Verifying either says nothing about
     // the other, which is why the comparison lives here and not in the reader.
     const result = matchesPin(read(publication()), { ...pin, type: 'prebuilt' })
@@ -229,7 +231,7 @@ describe('checking a publication against what the page pinned', () => {
     expect(!result.ok && result.reason).toContain('publication-wrong-type')
   })
 
-  it('SDK.PUBLICATION-1: does not invent a kind for a caller resolving without a page', () => {
+  it('SDK.PUBLICATION-1: does not invent a kind for a caller resolving without a composition', () => {
     // A tool inspecting storage has no claim to compare against. Demanding one would make it supply
     // the answer it is checking, which is not a check.
     expect(matchesPin(read(prebuilt()), pin)).toMatchObject({ ok: true })
@@ -269,11 +271,11 @@ describe('choosing the bundle this runtime will run', () => {
   })
 })
 
-describe('the names a page stores its values under', () => {
+describe('the names a composition stores its values under', () => {
   /*
-   * **What joins a publication to a page.** A publication states its parameter order as attribute
+   * **What joins a publication to a composition.** A publication states its parameter order as attribute
    * *references* — uids, which exist so renaming an attribute in the CMS does not lose the value
-   * bound to it. A published page keys each node's `data` by the attribute's **name**. So a renderer
+   * bound to it. A published composition keys each node's `data` by the attribute's **name**. So a renderer
    * walks the order, turns each reference into a name here, and looks the value up under it.
    *
    * Getting this wrong is not visible from either document on its own: every signature stays valid
@@ -295,7 +297,7 @@ describe('the names a page stores its values under', () => {
 
   it('SDK.PUBLICATION-2: answers with the name exactly as it was signed', () => {
     // It is a storage key, not a label. Tidying it here would look for a value under something the
-    // page never wrote.
+    // composition never wrote.
     const payload = described([['a1', ' Heading ']])
 
     expect(attributeNames(read(payload))).toEqual({ ok: true, value: [' Heading '] })
@@ -306,8 +308,8 @@ describe('the names a page stores its values under', () => {
   })
 
   it('SDK.PUBLICATION-2: refuses two attributes named the same thing', () => {
-    // The CMS refuses to save such a component, but publications are immutable and a page pins one:
-    // a release made before that rule existed still verifies and is still reachable. The page would
+    // The CMS refuses to save such a component, but publications are immutable and a composition pins one:
+    // a release made before that rule existed still verifies and is still reachable. The composition would
     // hold one value where two belong, and one parameter would silently receive the other's.
     const refused = attributeNames(read(described([['a1', 'Heading'], ['a2', 'Heading']])))
 
@@ -428,4 +430,58 @@ describe('the props a prebuilt component receives', () => {
 
     expect(attributeProps(value)).toEqual({ ok: false, reason: 'publication-attribute-reserved-prop-name: b: "key"' })
   })
+})
+
+describe('the encoding and the flag of an executable', () => {
+  it('SDK.PUBLICATION-1: a build in base64 that is bound to no platform is read as it is', () => {
+    const { encoding: _encoding, platformBound: _platformBound, ...without } = bundle() as Record<string, unknown>
+    const read = readPublication(publication({ executables: [{ ...without, encoding: 'base64', platformBound: false }] }))
+
+    expect(read).toMatchObject({ ok: true, value: { executables: [{ encoding: 'base64', platformBound: false }] } })
+  })
+
+  it.each([
+    { name: 'no encoding', members: { platformBound: true }, reason: 'executable-unknown-encoding' },
+    { name: 'an unknown one', members: { encoding: 'hex', platformBound: true }, reason: 'executable-unknown-encoding' },
+    { name: 'no platformBound', members: { encoding: 'text' }, reason: 'executable-missing-platform-bound' },
+    { name: 'a text for it', members: { encoding: 'text', platformBound: 'true' }, reason: 'executable-missing-platform-bound' }
+  ])('SDK.PUBLICATION-1: an executable needs its encoding and its flag: $name', ({ members, reason }) => {
+    const { encoding: _encoding, platformBound: _platformBound, ...without } = bundle() as Record<string, unknown>
+
+    expect(readPublication(publication({ executables: [{ ...without, ...members }] }))).toEqual({ ok: false, reason })
+  })
+})
+
+describe('the order of the platforms a verifier is given', () => {
+  const root = keys.rootKeypair(1)
+  const current = keys.subordinateKeypair(2)
+  const currentId = keys.keyIdOf(current.publicKey)
+
+  const signed = publication({
+    executables: [
+      bundle({ encoding: 'text', platformBound: true }),
+      bundle({ platform: 'wasm', executableCode: 'AA==', encoding: 'base64', platformBound: false })
+    ]
+  })
+
+  const source = keys.recordingSource({
+    [keys.MANIFEST_PATH]: keys.signedManifest(root, {
+      sequence: 3, current: currentId, keys: [keys.entryOf(current, { createdAt: 1 })]
+    } as JsonValue),
+    [keys.keyFilePathOf(currentId)]: keys.keyFileOf(current),
+    [publicationPath('component-1', 'publication-2')]:
+      keys.signedBySubordinate(current, 'genoacms.componentPublication.v1', signed)
+  }).source
+
+  const chosen = async (platforms: string[]): Promise<unknown> => {
+    const verifier = new Verifier({ rootPublicKey: root.publicKey, source, platforms })
+    const verdict = await verifier.component({ uid: 'component-1', publicationId: 'publication-2', type: 'dynamic' })
+    if (verdict === undefined || !verdict.valid) throw new Error(verdict?.reason ?? 'absent')
+    return verdict.value.executable?.platform
+  }
+
+  it('SDK.PUBLICATION-1: the bundle is chosen in the verifier\'s order', async () => {
+    expect(await chosen(['web-esmodule', 'wasm'])).toBe('web-esmodule')
+    expect(await chosen(['wasm', 'web-esmodule'])).toBe('wasm')
+  }, 60_000)
 })

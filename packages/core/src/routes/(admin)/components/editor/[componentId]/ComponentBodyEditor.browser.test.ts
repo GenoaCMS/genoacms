@@ -23,7 +23,10 @@ function show (language: string): void {
     target: document.body,
     props: {
       component: { uid: 'hero', name: 'Hero' },
-      definition: { uid: 'hero', language, body: '', publishedBody: '', publishedSignature: '' },
+      definition: { uid: 'hero', language, targets: { 'web-esmodule': { body: '', publishedBody: '', publishedSignature: '' } } },
+      target: 'web-esmodule',
+      targets: ['web-esmodule'],
+      addable: [],
       signature: { text: 'export default function component ()', diagnostics: [] },
       version: '1',
       historyLength: 0,

@@ -127,7 +127,7 @@ describe('passkey accounts on the IAM screen', () => {
   })
 
   it('PASSKEYS.KEY-10: the form gives the link, or the reason why not', async () => {
-    declared.roles.Declared = [{ permission: 'pages:read', resource: '*' }]
+    declared.roles.Declared = [{ permission: 'compositions:read', resource: '*' }]
     declared.assignments['passkey:filip'] = ['Declared']
 
     const made = await submit('createSetupLink', { subject: 'passkey:ada' })

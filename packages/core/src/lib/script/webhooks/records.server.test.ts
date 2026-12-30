@@ -20,14 +20,14 @@ vi.mock('#lib/script/storage/providers.server.js', async () => (await import('#l
 vi.mock('#lib/script/secrets/providers.server.js', async () => (await import('#lib/script/testing/memorySecrets.js')).memorySecretsProviders)
 vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import('#lib/script/testing/signingKeys.js')).testKeyResolution)
 
-const EVENT_TYPE = 'genoacms.pageWebhook.v1'
+const EVENT_TYPE = 'genoacms.compositionWebhook.v1'
 const TREE = { component: 'Hero', type: 'prebuilt', data: { heading: 'built' } }
 const INVALID_IDS = ['../security/policy', 'junk', DELIVERY.toUpperCase(), '3f2b8c1a-5d6e-1f70-8a9b-0c1d2e3f4a5b']
 
 const records = async (): Promise<Parsed> => await importModule('#lib/script/webhooks/records.server.js')
 const tell = async (urls: string[]): Promise<Parsed> => {
-  const { tellPageBuilt } = await importModule('#lib/script/webhooks/pageBuilt.server.js')
-  return await tellPageBuilt('home', urls, TREE)
+  const { tellCompositionBuilt } = await importModule('#lib/script/webhooks/compositionBuilt.server.js')
+  return await tellCompositionBuilt('home', urls, TREE)
 }
 const resend = async (deliveryId: string): Promise<Parsed> => await (await records()).resendDelivery(deliveryId)
 const remove = async (deliveryId: string): Promise<void> => { await (await records()).deleteDelivery(deliveryId) }
@@ -69,7 +69,7 @@ describe('the delivery record', () => {
     expect(read).toHaveLength(2)
     expect(read[0]).toEqual({
       deliveryId: expect.stringMatching(DELIVERY_ID_FORM),
-      event: { event: 'page.built', page: 'home', treeDigest: expect.stringMatching(/^[0-9a-f]{64}$/) },
+      event: { event: 'composition.built', composition: 'home', treeDigest: expect.stringMatching(/^[0-9a-f]{64}$/) },
       createdAt: expect.any(String),
       outstanding: urls.map(url => ({ url, reason: 'pending', at: expect.any(String) }))
     })

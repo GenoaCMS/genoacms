@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { describeRule, violationsIn } from '../harness.js'
+import { describeRule, diagnosticsIn, violationsIn } from '../harness.js'
+import { shapeOf } from '../../../testing/build.js'
 
 /**
  * Group one: reaching outside the component.
@@ -69,21 +70,23 @@ describeRule('SAST-02', {
     // The author's own local, which is not the global however it is spelled.
     'const process = (value) => value.trim(); return process(heading)',
     // And their own `document`, which is theirs and reaches nothing.
-    'const document = { title: heading }; return document.title',
-    /*
-     * **Silent on purpose, and the boundary is worth stating.** A member on a runtime value is not
-     * something a name-based rule can decide — `node['owner' + 'Document']` resolves to nothing
-     * statically, which is exactly why the globals are banned as *names* instead.
-     *
-     * What makes these safe is not this rule. Every node a component can reach belongs to a document
-     * with no browsing context: the ones it builds, because the facade builds there, and the ones it
-     * is handed, because the renderer adopts them before the component sees them. `ownerDocument`
-     * leads to that document and `defaultView` on it is null.
-     */
-    'const node = dom.element("div"); return String(node.ownerDocument)',
-    'const node = dom.element("div"); return String(node.ownerDocument.defaultView)',
-    'return String(children[0].ownerDocument)'
+    'const document = { title: heading }; return document.title'
   ]
+})
+
+// COMPONENTS.CODE-12
+describe('SAST-02 what leads from a node to the page', () => {
+  it.each([
+    ['a node it built', 'const node = dom.element("div"); return String(node.ownerDocument)'],
+    ['the window of a node it built', 'const node = dom.element("div"); return String(node.ownerDocument.defaultView)'],
+    ['a node of its slot', { body: 'return String(children[0].ownerDocument)', shape: shapeOf([['children', 'components']]) }]
+  ])('COMPONENTS.CODE-12: rejects %s', async (_name, fragment) => {
+    const fired = (await diagnosticsIn(fragment)).filter(one => one.rule === 'SAST-02')
+
+    expect(fired.length).toBeGreaterThan(0)
+    expect(fired[0].severity).toBe('fatal')
+    expect(fired[0].message.length).toBeGreaterThan(0)
+  })
 })
 
 describeRule('SAST-03', {

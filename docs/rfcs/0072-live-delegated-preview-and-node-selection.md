@@ -7,7 +7,7 @@ commits: [2f8b37a6, 52b315c8, 49a3a8b9, 1bf468cb, 7611f15f, 0402b88f]
 audit: []
 depends: [68, 69, 70, 71]
 architecture: [architecture/signing.md, architecture/sdk.md, architecture/components/README.md]
-changes: [SIGNING.ENVELOPE-1 editorial, SDK.INIT-1 compatible, SDK.READ-2 compatible, SDK.RESOLVE-1 compatible, SDK.RENDER-1 compatible, SDK.FRAMEWORK-1 compatible, SDK.FRAMEWORK-2 compatible, SDK.PREVIEW-1 breaking, SDK.PREVIEW-2 breaking, SDK.PREVIEW-3 breaking, SDK.PREVIEW-4 added, SDK.PREVIEW-5 added, COMPONENTS.PAGE-10 compatible, COMPONENTS.PAGE-19 compatible, COMPONENTS.PREVIEW-1 breaking, COMPONENTS.PREVIEW-2 compatible, COMPONENTS.PREVIEW-3 breaking, COMPONENTS.PREVIEW-4 compatible, COMPONENTS.PREVIEW-5 compatible]
+changes: [SIGNING.ENVELOPE-1 editorial, SDK.INIT-1 compatible, SDK.READ-2 compatible, SDK.RESOLVE-1 compatible, SDK.RENDER-1 compatible, SDK.FRAMEWORK-1 compatible, SDK.FRAMEWORK-2 compatible, SDK.PREVIEW-1 breaking, SDK.PREVIEW-2 breaking, SDK.PREVIEW-3 breaking, SDK.PREVIEW-4 added, SDK.PREVIEW-5 added, COMPONENTS.COMPOSITION-10 compatible, COMPONENTS.COMPOSITION-19 compatible, COMPONENTS.PREVIEW-1 breaking, COMPONENTS.PREVIEW-2 compatible, COMPONENTS.PREVIEW-3 breaking, COMPONENTS.PREVIEW-4 compatible, COMPONENTS.PREVIEW-5 compatible]
 commit-subject: "feat(sdk,svelte,react,vue,core,docs): live delegated preview signing and click-to-select nodes (RFC-0072)"
 ---
 
@@ -50,7 +50,7 @@ amends SIGNING.ENVELOPE-1 (the envelope) in `signing.md`. In `sdk.md`, it amends
 (reading a page tree), SDK.RESOLVE-1 (resolving a page), SDK.RENDER-1 (rendering a page), SDK.FRAMEWORK-1 (framework
 registration), and SDK.FRAMEWORK-2 (`<GenoaPage>` and `<Children>`). It also amends SDK.PREVIEW-1 (a signed page
 draft), SDK.PREVIEW-2 (the preview channel), and SDK.PREVIEW-3 (showing a draft). In `components/`, it amends
-COMPONENTS.PAGE-10 (page permissions), COMPONENTS.PAGE-19 (working draft), COMPONENTS.PREVIEW-1 (preview grant), COMPONENTS.PREVIEW-2 (preview frame),
+COMPONENTS.COMPOSITION-10 (page permissions), COMPONENTS.COMPOSITION-19 (working draft), COMPONENTS.PREVIEW-1 (preview grant), COMPONENTS.PREVIEW-2 (preview frame),
 COMPONENTS.PREVIEW-3 (sending drafts), COMPONENTS.PREVIEW-4 (preview status), and COMPONENTS.PREVIEW-5 (build record).
 
 ### Amended statements
@@ -141,7 +141,7 @@ revokes a publication's signing key). The open preview channel also caches succe
 reads by `(collection, id)` until the channel closes, never caching failed reads. After each
 accepted draft renders, SDK.PREVIEW-5's observers recompute any active selection overlay.
 
-#### COMPONENTS.PAGE-10 · Page permissions (`components/`)
+#### COMPONENTS.COMPOSITION-10 · Page permissions (`components/`)
 
 Replaces `obtaining a draft of the saved page` with:
 
@@ -150,7 +150,7 @@ Replaces `obtaining a draft of the saved page` with:
 | issuing a delegated preview grant and lookup context, COMPONENTS.PREVIEW-1 | `pages:read` alone |
 | resolving preview URLs for newly picked internal links or storage resources, COMPONENTS.PREVIEW-1 | `pages:read` alone |
 
-#### COMPONENTS.PAGE-19 · Page editor remote commands and unified working draft (`components/`)
+#### COMPONENTS.COMPOSITION-19 · Page editor remote commands and unified working draft (`components/`)
 
 As it stands, with `workingContents` feeding live browser-side preview assembly (COMPONENTS.PREVIEW-3) directly so
 saving no longer triggers any server preview draft request.
@@ -183,7 +183,7 @@ building a draft. This covers added, pasted, and redone nodes. `documentReferenc
 verbatim (COMPONENTS.TREE-5).
 
 A page does not exist when no entry has its name, or when a node of it is of a component without a
-header (COMPONENTS.PAGE-3).
+header (COMPONENTS.COMPOSITION-3).
 
 | Case | Outcome |
 | :-- | :-- |
@@ -221,7 +221,7 @@ Breaking: replaces server-signed draft sending with live browser-signed drafting
 | SDK refuses with `preview-grant-expired` a draft under a grant less than `60_000` ms old (clock skew) | Stops, and shows COMPONENTS.PREVIEW-4 status instead of looping |
 | SDK refuses with `preview-grant-expired` a draft under an older grant | Requests a fresh grant, unless one is on its way already, and posts a draft with it |
 | `issuePreviewGrant` fails, also when renewing | Shows COMPONENTS.PREVIEW-4 status, and asks for no grant until `workingContents` changes, `Reload` is pressed, or `previewURL` changes to another origin |
-| Frame sends `select` for the current page | Checks `Object.hasOwn(workingContents.nodes, message.nodeUid)` and switches active node via shallow routing (COMPONENTS.PAGE-19) |
+| Frame sends `select` for the current page | Checks `Object.hasOwn(workingContents.nodes, message.nodeUid)` and switches active node via shallow routing (COMPONENTS.COMPOSITION-19) |
 | Active node changes in editor or tree, or the site accepts a draft | Posts `{ protocol: 'genoacms.preview.v1', kind: 'highlight', page, nodeUid }` to the frame |
 
 A grant's age is the time since the browser received it, by the browser's monotonic clock or by its
@@ -251,7 +251,7 @@ Adds these rows to the status table:
 #### COMPONENTS.PREVIEW-5 · The build record (`components/`)
 
 As it stands, with this update: `built` is used by the Build button's unpublished-changes badge
-(COMPONENTS.PAGE-20); live preview always posts an initial draft regardless of `built` so `nodeUid` selection
+(COMPONENTS.COMPOSITION-20); live preview always posts an initial draft regardless of `built` so `nodeUid` selection
 works on built pages (COMPONENTS.PREVIEW-3).
 
 ### New statements
@@ -534,7 +534,7 @@ async function buildClientReadableTree (
 | `packages/svelte/src/page.test.ts` | Verify `useGenoaNode` action and `useGenoaNodeUid` emit zero wrapper `<div>`s and set `data-genoa-node` only in preview (`SDK.FRAMEWORK-1`, `SDK.FRAMEWORK-2`, `SDK.PREVIEW-5`). |
 | `packages/react/src/page.test.tsx` | Verify `useGenoaNode` and `useGenoaNodeUid` emit zero wrapper `<div>`s and set `data-genoa-node` only in preview (`SDK.FRAMEWORK-1`, `SDK.FRAMEWORK-2`, `SDK.PREVIEW-5`). |
 | `packages/vue/src/page.test.ts` | Verify `useGenoaNode` and `useGenoaNodeUid` emit zero wrapper `<div>`s and set `data-genoa-node` only in preview (`SDK.FRAMEWORK-1`, `SDK.FRAMEWORK-2`, `SDK.PREVIEW-5`). |
-| `packages/core/src/lib/script/components/page/preview/grant.server.test.ts` | Unit tests for `signPreviewGrant` (`COMPONENTS.PREVIEW-1`, `COMPONENTS.PAGE-10`). |
+| `packages/core/src/lib/script/components/page/preview/grant.server.test.ts` | Unit tests for `signPreviewGrant` (`COMPONENTS.PREVIEW-1`, `COMPONENTS.COMPOSITION-10`). |
 | `packages/core/src/lib/script/components/page/preview/clientDraft.browser.test.ts` | Browser tests (real DOMPurify) for ephemeral `ML-DSA-65` signing interop with SDK `verifier.pageDraft` and `buildClientReadableTree` (`COMPONENTS.PREVIEW-3`). |
 | `packages/core/src/lib/script/components/page/preview/channel.test.ts` | Unit tests for `grant`, `select` (`Object.hasOwn`), and `highlight` (`COMPONENTS.PREVIEW-3`, `COMPONENTS.PREVIEW-4`). |
 | `packages/core/src/lib/script/components/page/user.server.test.ts` | Update tests replacing `signUserPageDraft` with `issueUserPreviewGrant` and lookup helpers. |
@@ -590,7 +590,7 @@ async function buildClientReadableTree (
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `COMPONENTS.PREVIEW-1, COMPONENTS.PAGE-10: signPreviewGrant signs 10m grant with lookup maps and rejects bad keys or missing pages` | A page with published component, internal link, and storage file | `signPreviewGrant` runs with valid 1952-byte key vs bad base64; `issueUserPreviewGrant` runs without `pages:read` | Returns 10m grant plus `publications`, `pageURLs`, `storageURLs` (JSON pair keys); rejects bad key with `pages/invalid-preview-key` and missing permission with denial |
+| `COMPONENTS.PREVIEW-1, COMPONENTS.COMPOSITION-10: signPreviewGrant signs 10m grant with lookup maps and rejects bad keys or missing pages` | A page with published component, internal link, and storage file | `signPreviewGrant` runs with valid 1952-byte key vs bad base64; `issueUserPreviewGrant` runs without `pages:read` | Returns 10m grant plus `publications`, `pageURLs`, `storageURLs` (JSON pair keys); rejects bad key with `pages/invalid-preview-key` and missing permission with denial |
 | `COMPONENTS.PREVIEW-1: a linked page that does not exist is left out of the lookups` | A page linking to `about` and to `ghost`, which has no entry | `signPreviewGrant` runs | `pageURLs` holds `about` alone |
 | `COMPONENTS.PREVIEW-1: a linked page without a preview URL is in the lookups, with an empty one` | A page linking to `plain`, whose `previewURL` is `''` | `issueUserPreviewGrant` runs | `pageURLs` is `{ plain: '' }` |
 | `COMPONENTS.PREVIEW-1: a linked page that cannot be read fails the grant` | A page linking to `about`, whose entry storage refuses to give | `issueUserPreviewGrant` runs | Rejects with the storage failure |

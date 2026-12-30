@@ -48,7 +48,7 @@ click (SDK.RENDER-1).
 print its tags. The attribute's type says so, and the author does not have to.
 *Cost:* the same name means formatted text in one place and plain text in others. HTML from any other source cannot be shown. The facade
 parses no HTML, so the module sets it on an inert element the facade made, and takes out the refused elements itself,
-because a page built before RFC-0091 may still hold a `style` (COMPONENTS.F-51).
+because a composition built before RFC-0091 may still hold a `style` (COMPONENTS.F-51).
 
 ### D-5
 
@@ -61,10 +61,10 @@ need them.
 ### D-6
 
 **Children come through slots, and no template names another component (TEMPLATE-1, OUTPUT-1).**
-*Why:* a slot already places any component in another, of any language, and the page pins the version of each. With
+*Why:* a slot already places any component in another, of any language, and the composition pins the version of each. With
 `render`, a component would depend on another one's version, and deleting or publishing the child would have to
 take that into account.
-*Cost:* a child that is always the same has to be added on every page.
+*Cost:* a child that is always the same has to be added on every composition.
 
 ### D-7
 

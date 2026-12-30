@@ -666,6 +666,8 @@ function withLanguages (providers: unknown): Record<string, any> {
   return { ...baseConfig(), languages: { providers } }
 }
 
+const PLATFORMS_REASON = 'platforms must be a non-empty array of distinct non-empty strings'
+
 const languagePackage = (descriptor: string): Partial<ProjectSpec> => ({
   packages: { ...fakeAdapters(), 'fake-other-language': adapterPackage(`export default ${descriptor}\n`) }
 })
@@ -719,7 +721,7 @@ describe('the languages stanza', () => {
   })
 
   it('CONFIG.LOADER-1, CONFIG.LOADER-3, CONFIG.LOADER-4: an issue of a language names its index', async () => {
-    const picky = languagePackage("{ kind: 'language', language: 'picky', runtime: 'fake-other-language/runtime', validate: () => ['target must be a non-empty string'] }")
+    const picky = languagePackage("{ kind: 'language', language: 'picky', platforms: ['web-esmodule'], runtime: 'fake-other-language/runtime', validate: () => ['target must be a non-empty string'] }")
     const second = async (entry: unknown): Promise<string[]> => {
       clearLoadCache()
       return codesAt(await issuesOf(withLanguages([TYPESCRIPT, entry]), 'development', picky))
@@ -738,10 +740,11 @@ describe('the languages stanza', () => {
   const LANGUAGE_REASON = 'language must be a non-empty string'
 
   it.each([
-    { name: 'absent', descriptor: "{ kind: 'language', runtime: 'fake-other-language/runtime' }", reasons: LANGUAGE_REASON },
-    { name: 'empty', descriptor: "{ kind: 'language', language: '', runtime: 'fake-other-language/runtime' }", reasons: LANGUAGE_REASON },
-    { name: 'a number', descriptor: "{ kind: 'language', language: 5, runtime: 'fake-other-language/runtime' }", reasons: LANGUAGE_REASON },
-    { name: 'absent, and no runtime either', descriptor: "{ kind: 'language' }", reasons: `${RUNTIME_REASON}; ${LANGUAGE_REASON}` }
+    { name: 'absent', descriptor: "{ kind: 'language', platforms: ['web-esmodule'], runtime: 'fake-other-language/runtime' }", reasons: LANGUAGE_REASON },
+    { name: 'empty', descriptor: "{ kind: 'language', platforms: ['web-esmodule'], language: '', runtime: 'fake-other-language/runtime' }", reasons: LANGUAGE_REASON },
+    { name: 'a number', descriptor: "{ kind: 'language', platforms: ['web-esmodule'], language: 5, runtime: 'fake-other-language/runtime' }", reasons: LANGUAGE_REASON },
+    { name: 'absent, and no runtime either', descriptor: "{ kind: 'language', platforms: ['web-esmodule'] }", reasons: `${RUNTIME_REASON}; ${LANGUAGE_REASON}` },
+    { name: 'absent, and no platforms either', descriptor: "{ kind: 'language', runtime: 'fake-other-language/runtime' }", reasons: `${LANGUAGE_REASON}; ${PLATFORMS_REASON}` }
   ])('CONFIG.LOADER-16: a language descriptor without its language is refused: $name', async ({ descriptor, reasons }) => {
     const config = withLanguages([{ adapter: 'fake-other-language', options: {} }])
 
@@ -753,7 +756,7 @@ describe('the languages stanza', () => {
   })
 
   it('CONFIG.LOADER-26: two adapters for one language are refused', async () => {
-    const second = languagePackage("{ kind: 'language', language: 'typescript', runtime: 'fake-other-language/runtime' }")
+    const second = languagePackage("{ kind: 'language', platforms: ['web-esmodule'], language: 'typescript', runtime: 'fake-other-language/runtime' }")
     const config = withLanguages([TYPESCRIPT, { adapter: 'fake-other-language', options: {} }, TYPESCRIPT])
     const duplicate = (index: number, specifier: string): ConfigIssue => ({
       code: 'config/duplicate-language',
@@ -762,5 +765,35 @@ describe('the languages stanza', () => {
     })
 
     expect(await issuesOf(config, 'development', second)).toEqual([duplicate(1, 'fake-other-language'), duplicate(2, 'fake-language')])
+  })
+})
+
+const platformDescriptor = (platforms: string): string =>
+  `{ kind: 'language', language: 'other', ${platforms}runtime: 'fake-other-language/runtime' }`
+
+describe('the platforms of a language descriptor', () => {
+  it.each([
+    { name: 'none', platforms: '' },
+    { name: 'an empty list', platforms: 'platforms: [], ' },
+    { name: 'an empty string in it', platforms: "platforms: ['web-esmodule', ''], " },
+    { name: 'one twice', platforms: "platforms: ['wasm', 'wasm'], " },
+    { name: 'a string', platforms: "platforms: 'wasm', " }
+  ])('CONFIG.LOADER-16: a language descriptor needs platforms: $name', async ({ platforms }) => {
+    const config = withLanguages([{ adapter: 'fake-other-language', options: {} }])
+
+    expect(await issuesOf(config, 'development', languagePackage(platformDescriptor(platforms)))).toEqual([{
+      code: 'config/descriptor-invalid',
+      path: 'languages.providers[0].adapter',
+      message: `fake-other-language: ${PLATFORMS_REASON}`
+    }])
+  })
+
+  it("CONFIG.LOADER-17: the manifest holds a language's platforms", async () => {
+    const config = withLanguages([{ adapter: 'fake-other-language', options: {} }])
+    const { root } = project({ config: configSource(config), ...languagePackage(platformDescriptor("platforms: ['second', 'first'], ")) })
+
+    const manifest = await loadConfig({ root, mode: 'development', onWarning: silent })
+
+    expect((manifest.adapters['fake-other-language'] as { platforms?: unknown }).platforms).toEqual(['second', 'first'])
   })
 })

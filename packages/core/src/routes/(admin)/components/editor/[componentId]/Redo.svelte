@@ -7,8 +7,10 @@
     unsaved: boolean
     /** COMPONENTS.HISTORY-2 */
     version: string
+    // COMPONENTS.CODE-7
+    target: string
   }
-  const { futureLength, unsaved, version }: Props = $props()
+  const { futureLength, unsaved, version, target }: Props = $props()
 
   const title = $derived(
     unsaved
@@ -17,7 +19,7 @@
   )
 </script>
 
-<form action="?/redo" method="post" use:enhance>
+<form action="?/redo&target={encodeURIComponent(target)}" method="post" use:enhance>
   <input type="hidden" name="version" value={version} />
   <button
     type="submit"

@@ -3,7 +3,7 @@ type: architecture
 title: The activity record
 namespace: ACTIVITY
 codes: [RECORD, LOG]
-verified: 0402b88f
+verified: 7584051c
 ---
 
 # The activity record
@@ -13,7 +13,7 @@ RECORD-7 is **New** (no RFC yet). LOG-4 came with RFC-0051, and RECORD-1 to RECO
 ## Overview
 
 The **activity record** is GenoaCMS's server-side forensic trail of who did what through GenoaCMS,
-and when: every change a person or an agent makes to components, pages, documents, storage,
+and when: every change a person or an agent makes to components, compositions, documents, storage,
 configuration, signing keys and access, every sign-in, failed sign-in, sign-out and refused MCP
 token, and every permission denial. It exists as tamper-evident evidence of unauthorized or
 malicious behavior by principals with less authority than the cloud operator: editors, content
@@ -31,7 +31,7 @@ provider nothing is recorded.
 
 ```mermaid
 flowchart LR
-  ops[Service-layer changes: components, pages, documents, storage, configuration]
+  ops[Service-layer changes: components, compositions, documents, storage, configuration]
   sessions[Sign-in, sign-out, refused MCP tokens]
   denials[Permission denials]
   subgraph record [Activity record]
@@ -86,18 +86,19 @@ With a logging provider configured, LOG-4 (the config), each operation below wri
 | :-- | :-- | :-- |
 | `component.register` | `{ component, name }` on `succeeded`; `{ name }` on `failed` | COMPONENTS.CATALOG-6 (registering a component), AGENT.TOOL-3 (creating a component) |
 | `component.header.save` | `{ component }` | COMPONENTS.CATALOG-8 (saving a header), AGENT.TOOL-4 (describing a component) |
-| `component.source.save` | `{ component }` | COMPONENTS.CODE-4 (saving a body), AGENT.TOOL-5 (a component's source) |
+| `component.source.save` | `{ component }` | COMPONENTS.CODE-4 (saving a body), AGENT.TOOL-5 (a component's source); alone, too, when an agent adds a target by saving its body |
+| `component.target.add`, `component.target.remove` | `{ component, target }` | COMPONENTS.CODE-4 (saving a body), AGENT.TOOL-31 (targets in the tools) |
 | `component.undo`, `component.redo` | `{ component, part }`, `part` `header` or `source` | COMPONENTS.HISTORY-1 (undo and redo) |
 | `component.publish` | `{ component }` | COMPONENTS.PUBLICATION-1 (publishing), AGENT.TOOL-6 (publishing a component) |
 | `component.delete` | `{ component }` | COMPONENTS.CATALOG-9 (deleting a component), AGENT.TOOL-7 (deleting a component) |
-| `page.create` | `{ page }` | COMPONENTS.PAGE-2 (creating a page), AGENT.TOOL-9 (creating a page) |
-| `page.edit` | `{ page, [nodes] }` on `succeeded`; `{ page }` on `failed` | COMPONENTS.PAGE-4 (saving or building the page in the editor) |
-| `page.edit` | `{ page, node }` | AGENT.TOOL-10 (add node), AGENT.TOOL-11 (set values), AGENT.TOOL-12 (move node), AGENT.TOOL-13 (remove node) |
-| `page.preview-url` | `{ page }` | COMPONENTS.PAGE-6 (the preview URL), AGENT.TOOL-14 (the preview URL) |
-| `page.webhook-urls` | `{ page }` | COMPONENTS.PAGE-18 (a page's webhook URLs), AGENT.TOOL-30 (the webhook URLs) |
-| `page.undo`, `page.redo` | `{ page }` | COMPONENTS.PAGE-7 (undo and redo) |
-| `page.build` | `{ page }` | COMPONENTS.TREE-1 (building a page), COMPONENTS.TREE-6 (building tells webhooks), AGENT.TOOL-15 (building and deleting) |
-| `page.delete` | `{ [pages] }` | COMPONENTS.PAGE-8 (deleting a page), AGENT.TOOL-15 (building and deleting) |
+| `composition.create` | `{ composition }` | COMPONENTS.COMPOSITION-2 (creating a composition), AGENT.TOOL-9 (creating a composition) |
+| `composition.edit` | `{ composition, [nodes] }` on `succeeded`; `{ composition }` on `failed` | COMPONENTS.COMPOSITION-4 (saving or building the composition in the editor) |
+| `composition.edit` | `{ composition, node }` | AGENT.TOOL-10 (add node), AGENT.TOOL-11 (set values), AGENT.TOOL-12 (move node), AGENT.TOOL-13 (remove node) |
+| `composition.preview-url` | `{ composition }` | COMPONENTS.COMPOSITION-6 (the preview URL), AGENT.TOOL-14 (the preview URL) |
+| `composition.webhook-urls` | `{ composition }` | COMPONENTS.COMPOSITION-18 (a composition's webhook URLs), AGENT.TOOL-30 (the webhook URLs) |
+| `composition.undo`, `composition.redo` | `{ composition }` | COMPONENTS.COMPOSITION-7 (undo and redo) |
+| `composition.build` | `{ composition }` | COMPONENTS.TREE-1 (building a composition), COMPONENTS.TREE-6 (building tells webhooks), AGENT.TOOL-15 (building and deleting) |
+| `composition.delete` | `{ [compositions] }` | COMPONENTS.COMPOSITION-8 (deleting a composition), AGENT.TOOL-15 (building and deleting) |
 | `document.create` | `{ collection, document }` on `succeeded`; `{ collection }` on `failed` | COLLECTIONS.DOCUMENT-5 (creating and updating), AGENT.TOOL-21 (creating a document) |
 | `document.update` | `{ collection, document }` | COLLECTIONS.DOCUMENT-5 (creating and updating), AGENT.TOOL-22 (updating a document) |
 | `document.delete` | `{ collection, [documents] }` | COLLECTIONS.DOCUMENT-6 (deleting one), COLLECTIONS.DOCUMENT-7 (deleting several), AGENT.TOOL-23 (deleting a document) |
@@ -120,7 +121,7 @@ With a logging provider configured, LOG-4 (the config), each operation below wri
 | `session.sign-in`, `session.sign-out`, `mcp.token-refused` | RECORD-3 (sessions and MCP auth), RECORD-7 (failed sign-ins and refused tokens) | |
 | `permission.denied` | RECORD-4 (denials) | |
 
-`items` are object names, and directory names ending in `/`. The `nodes` of a `page.edit` are the sorted uids of every node added, changed, moved or removed, and are left out when there are none. Its `node` is the node edited. Adding a child names the added node on `succeeded` and its parent on `failed`, and a target omits `node` when the edit has none. A `storage.move` `destination` is the new name for a single item and the destination directory for a selection. `account` and `agent` are subjects, `key` is a key id, and `delivery` is a `deliveryId`. `passkey` is a passkey's `name`.
+`items` are object names, and directory names ending in `/`. The `nodes` of a `composition.edit` are the sorted uids of every node added, changed, moved or removed, and are left out when there are none. Its `node` is the node edited. Adding a child names the added node on `succeeded` and its parent on `failed`, and a target omits `node` when the edit has none. A `storage.move` `destination` is the new name for a single item and the destination directory for a selection. `account` and `agent` are subjects, `key` is a key id, and `delivery` is a `deliveryId`. `passkey` is a passkey's `name`.
 
 Nothing else writes an entry:
 
@@ -128,11 +129,11 @@ Nothing else writes an entry:
 - Automatic key rotation, key issuance, or root rotation, SIGNING.REGISTRY-5 (what root rotation writes).
 - A setup link that is not valid, PASSKEYS.KEY-8 (the setup page), and what the CLI does with passkeys, CLI.COMMAND-23 (making a link) and CLI.COMMAND-24 (resetting).
 - Creating absent manifests or policy, ACCESS.MANIFEST-2 (absent manifest created signed) and SIGNING.POLICY-1 (the policy document), or a quarantine, ACCESS.MANIFEST-3 (rejected manifest quarantined).
-- Requests sending a page's webhook events while it is built, WEBHOOKS.DELIVERY-1 (delivering an event), which `page.build` covers.
+- Requests sending a composition's webhook events while it is built, WEBHOOKS.DELIVERY-1 (delivering an event), which `composition.build` covers.
 
 Without a logging provider, no operation writes anything and every operation behaves as it would without this document.
 
-- Test: `packages/core/e2e/activity.test.ts`, `packages/core/src/lib/script/activity/keys.server.test.ts`, `packages/core/src/lib/script/activity/record.server.test.ts`, `packages/core/src/lib/script/activity/services.server.test.ts`, `packages/core/src/lib/script/webhooks/user.server.test.ts`, `packages/core/src/lib/script/passkeys/setup.server.test.ts`, `packages/core/src/lib/script/passkeys/own.server.test.ts`, `packages/core/src/lib/script/configuration/passkeyAccounts.server.test.ts`, `packages/core/src/lib/script/components/page/edits.test.ts`, `packages/core/src/routes/(admin)/components/pages/[pageName]/page.remote.test.ts`
+- Test: `packages/core/e2e/activity.test.ts`, `packages/core/src/lib/script/activity/keys.server.test.ts`, `packages/core/src/lib/script/activity/record.server.test.ts`, `packages/core/src/lib/script/activity/services.server.test.ts`, `packages/core/src/lib/script/webhooks/user.server.test.ts`, `packages/core/src/lib/script/passkeys/setup.server.test.ts`, `packages/core/src/lib/script/passkeys/own.server.test.ts`, `packages/core/src/lib/script/configuration/passkeyAccounts.server.test.ts`, `packages/core/src/lib/script/components/composition/edits.test.ts`, `packages/core/src/routes/(admin)/components/compositions/[compositionName]/composition.remote.test.ts`
 - Level: unit, e2e
 
 #### ACTIVITY.RECORD-2 · Post-write recording in the service layer
@@ -146,7 +147,7 @@ entry and awaits it (LOG-3):
 - when the operation fails with any error other than `PermissionDeniedError`: outcome `failed`, with
   `error` set to the failure's code (LOG-1), before rethrowing the failure.
 
-An operation on a selection, which a person starts from a list screen (`page.delete`, `document.delete`,
+An operation on a selection, which a person starts from a list screen (`composition.delete`, `document.delete`,
 `storage.upload`, `storage.move`, `storage.delete`), writes these entries for the whole selection
 instead of one per item (U-14):
 
@@ -345,7 +346,7 @@ sequenceDiagram
   participant B as Bucket or database
   participant R as Activity record
   participant K as Logging adapter
-  U->>O: a change, such as saving a page or creating a document
+  U->>O: a change, such as saving a composition or creating a document
   O->>O: demand permissions and validate
   O->>B: make the change
   B-->>O: stored

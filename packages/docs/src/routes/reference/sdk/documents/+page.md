@@ -2,7 +2,7 @@
 title: Documents a consumer receives
 ---
 
-Three signed documents, and nothing else. A consumer fetches the **key manifest**, a **published page
+Three signed documents, and nothing else. A consumer fetches the **key manifest**, a **published composition
 tree**, and one **component publication** per pinned node — plus, the first time it meets a key, that
 key's unsigned **key file**, which the manifest binds.
 
@@ -27,7 +27,7 @@ signed.
 :::caution[A valid signature does not mean a usable document]
 A signature attests to **bytes**, not to their shape. Whoever holds the signing key can sign a
 malformed payload, so every reader below re-checks the shape after verifying. `readPublication`,
-`readPageTree` and `readRegistry` all return `{ ok: false, reason }` for a document that verified and
+`readCompositionTree` and `readRegistry` all return `{ ok: false, reason }` for a document that verified and
 is still unusable.
 :::
 
@@ -100,13 +100,13 @@ A manifest below it is then refused with `registry-rollback` on the first load t
 stops a restored older manifest from un-revoking a key. The value is a non-negative integer; anything
 else throws a `TypeError` from the constructor.
 
-## The published page tree
+## The published composition tree
 
-`.genoacms/pages/readables/{name}`, document type `genoacms.pageTree.v1`.
+`.genoacms/compositions/readables/{name}`, document type `genoacms.compositionTree.v1`.
 
 ```ts
-interface ReadablePageNode {
-  component: string        // the name the page used
+interface ReadableCompositionNode {
+  component: string        // the name the composition used
   type: 'prebuilt' | 'dynamic'
   uid?: string             // which component
   publicationId?: string   // which release — together these are the pin
@@ -119,7 +119,7 @@ type ReadableAttributeValue =
   | string
   | string[]
   | DocumentReference[]    // documents of your database, by collection and id
-  | ReadablePageNode[]     // a slot: nested components
+  | ReadableCompositionNode[]     // a slot: nested components
 
 interface DocumentReference {
   collection: string
@@ -135,13 +135,13 @@ resolved. Both absent means a component that was never published, which is a nod
 fetched for.
 
 **The tree is signed**, which is not obvious and is the point. Without it, write access to the bucket
-would be enough to change which component a page renders without breaking any signature: every
+would be enough to change which component a composition renders without breaking any signature: every
 publication stays genuine, and only the document saying *which* to render is swapped.
 
 `type` is stated by the node **and** by the signed publication, in two documents signed at different
 times, so they can disagree. A consumer must check them against each other; the SDK does.
 
-Helpers: `readPageTree`, `readNode`, `walkTree`, `pinnedPublications`.
+Helpers: `readCompositionTree`, `readNode`, `walkTree`, `pinnedPublications`.
 
 ## The component publication
 
@@ -166,9 +166,15 @@ interface ComponentPublication {
 interface PublishedExecutable {
   platform: string             // 'web-esmodule' today
   executableCode: string
+  encoding: 'text' | 'base64'  // how executableCode holds the build: as it is, or bytes in base64
+  platformBound: boolean       // whether the build needs something only its platform has
   compiledAt: number           // when the server compiled it — not when a person released it
 }
 ```
+
+A dynamic component has one executable for each platform it is written for. A publication whose
+executables lack `encoding` or `platformBound` was released before targets existed and is refused until
+the component is published again.
 
 ### The four things a signature does not settle
 
@@ -176,10 +182,10 @@ Checked in this order when the SDK fetches a publication:
 
 1. **Is it shaped like a publication?** Including: a prebuilt component carrying code, or a dynamic
    one carrying none, are both refused rather than reconciled.
-2. **Is it the publication the page pinned?** Whoever can write to storage can move a genuine,
+2. **Is it the publication the composition pinned?** Whoever can write to storage can move a genuine,
    correctly signed *older* release onto the path a newer one occupies, and every signature stays
    valid.
-3. **Is it the kind the page said?** See `type` above.
+3. **Is it the kind the composition said?** See `type` above.
 4. **Can this runtime run it?** A release compiled only for other platforms is a correctly signed
    artifact meant for somebody else — refused **after** verifying, because that is what an
    unrecognized platform means.
@@ -189,7 +195,7 @@ Checked in this order when the SDK fetches a publication:
 This is the one genuinely awkward corner, and it is worth stating plainly.
 
 - `attributeOrder` is a list of attribute **uids**.
-- a page node's `data` is keyed by each attribute's **title**, `attributes[uid].schema.title`.
+- a composition node's `data` is keyed by each attribute's **title**, `attributes[uid].schema.title`.
 - a component takes each value under the attribute's **prop name**, `attributes[uid].name` — a
   prebuilt one as a prop, a dynamic one as the parameter at its position.
 
@@ -201,11 +207,11 @@ attributeProps(prebuilt).value   // [{ name: 'heading', key: 'Hero heading' }, �
 attributeNames(dynamic).value    // ['Hero heading', 'Main body'] in parameter order
 ```
 
-`genoa.page` does this for you and hands back `values` already bound. It lists in `slots` which of
+`genoa.composition` does this for you and hands back `values` already bound. It lists in `slots` which of
 them hold child nodes.
 
-The uid exists so an attribute can be **retitled** without breaking stored pages; the title is what a
-page's data is keyed by. The CMS refuses to save two attributes with the same title, which is what
+The uid exists so an attribute can be **retitled** without breaking stored compositions; the title is what a
+composition's data is keyed by. The CMS refuses to save two attributes with the same title, which is what
 makes it usable as an identity here. Both readers refuse a publication where that has been violated —
 a duplicate title, an attribute with no title, or an `attributeOrder` entry naming an attribute that
 is not there.

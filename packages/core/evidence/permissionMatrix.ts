@@ -63,8 +63,12 @@ const matrixOperations = [
   'getUserComponentDefinitionVersioned',
   'getUserComponentSignature',
   'openUserComponentSource',
+  'readUserComponentTargets',
   'createUserComponent',
   'saveUserComponentBody',
+  'saveUserComponentBodyAddingTarget',
+  'addUserComponentTarget',
+  'removeUserComponentTarget',
   'undoUserComponentBody',
   'redoUserComponentBody',
   'getUserComponentDefinitionDepth',
@@ -83,34 +87,34 @@ const matrixOperations = [
   'undoUserComponentHeader',
   'redoUserComponentHeader',
   'deleteUserComponentHeader',
-  'listUserPagesPinningComponent',
-  // pages
-  'listUserPages',
-  'listUserPageSummaries',
-  'getUserPageEntry',
-  'getUserPageEntryVersioned',
-  'openUserPageEntry',
+  'listUserCompositionsPinningComponent',
+  // compositions
+  'listUserCompositions',
+  'listUserCompositionSummaries',
+  'getUserCompositionEntry',
+  'getUserCompositionEntryVersioned',
+  'openUserCompositionEntry',
   'issueUserPreviewGrant',
   'resolveUserPreviewComponentPin',
   'resolveUserPreviewLinkURL',
   'resolveUserPreviewStorageURL',
-  'createUserPage',
+  'createUserComposition',
   'editUserNode',
-  'saveUserPageContents',
-  'buildUserPageContents',
+  'saveUserCompositionContents',
+  'buildUserCompositionContents',
   'addUserChildNode',
   'moveUserNode',
   'removeUserNode',
   'setUserValues',
   'setUserPreviewURL',
   'setUserWebhookURLs',
-  'stepUserPage',
-  'saveUserPageContent',
-  'saveUserPageStructure',
-  'revertUserPageEntry',
-  'generateUserReadablePageTree',
-  'deleteUserPage',
-  'deleteUserPages',
+  'stepUserComposition',
+  'saveUserCompositionContent',
+  'saveUserCompositionStructure',
+  'revertUserCompositionEntry',
+  'generateUserReadableCompositionTree',
+  'deleteUserComposition',
+  'deleteUserCompositions',
   // configuration
   'listUserRolesAndAccounts',
   'listGrantableResources',
@@ -223,43 +227,43 @@ const rolesUnderTest: Record<string, RoleUnderTest> = {
     ]
   },
   Copywriter: {
-    grants: [instanceGrant('pages:read'), instanceGrant('pages:content_edit')],
+    grants: [instanceGrant('compositions:read'), instanceGrant('compositions:content_edit')],
     allowed: [
-      'listUserPages', 'listUserPageSummaries', 'getUserPageEntry', 'getUserPageEntryVersioned', 'openUserPageEntry',
+      'listUserCompositions', 'listUserCompositionSummaries', 'getUserCompositionEntry', 'getUserCompositionEntryVersioned', 'openUserCompositionEntry',
       'issueUserPreviewGrant', 'resolveUserPreviewComponentPin', 'resolveUserPreviewLinkURL', 'resolveUserPreviewStorageURL',
-      'saveUserPageContent', 'editUserNode', 'saveUserPageContents', 'setUserValues', 'setUserPreviewURL'
+      'saveUserCompositionContent', 'editUserNode', 'saveUserCompositionContents', 'setUserValues', 'setUserPreviewURL'
     ]
   },
   Designer: {
     grants: [
-      instanceGrant('pages:read'),
-      instanceGrant('pages:content_edit'),
-      instanceGrant('pages:structure_edit')
+      instanceGrant('compositions:read'),
+      instanceGrant('compositions:content_edit'),
+      instanceGrant('compositions:structure_edit')
     ],
     allowed: [
-      'listUserPages', 'listUserPageSummaries', 'getUserPageEntry', 'getUserPageEntryVersioned', 'openUserPageEntry',
+      'listUserCompositions', 'listUserCompositionSummaries', 'getUserCompositionEntry', 'getUserCompositionEntryVersioned', 'openUserCompositionEntry',
       'issueUserPreviewGrant', 'resolveUserPreviewComponentPin', 'resolveUserPreviewLinkURL', 'resolveUserPreviewStorageURL',
-      'saveUserPageContent', 'saveUserPageStructure', 'revertUserPageEntry',
-      'createUserPage', 'editUserNode', 'saveUserPageContents', 'addUserChildNode', 'moveUserNode', 'removeUserNode',
-      'setUserValues', 'setUserPreviewURL', 'stepUserPage'
+      'saveUserCompositionContent', 'saveUserCompositionStructure', 'revertUserCompositionEntry',
+      'createUserComposition', 'editUserNode', 'saveUserCompositionContents', 'addUserChildNode', 'moveUserNode', 'removeUserNode',
+      'setUserValues', 'setUserPreviewURL', 'stepUserComposition'
     ]
   },
-  /** Removes pages without being able to write one, which is what pages:delete exists to express. */
-  PageRemover: {
-    grants: [instanceGrant('pages:delete')],
-    allowed: ['deleteUserPage', 'deleteUserPages']
+  /** Removes compositions without being able to write one, which is what compositions:delete exists to express. */
+  CompositionRemover: {
+    grants: [instanceGrant('compositions:delete')],
+    allowed: ['deleteUserComposition', 'deleteUserCompositions']
   },
   Publisher: {
     grants: [
-      instanceGrant('pages:read'),
-      instanceGrant('pages:content_edit'),
-      instanceGrant('pages:publish')
+      instanceGrant('compositions:read'),
+      instanceGrant('compositions:content_edit'),
+      instanceGrant('compositions:publish')
     ],
     allowed: [
-      'listUserPages', 'listUserPageSummaries', 'getUserPageEntry', 'getUserPageEntryVersioned', 'openUserPageEntry',
+      'listUserCompositions', 'listUserCompositionSummaries', 'getUserCompositionEntry', 'getUserCompositionEntryVersioned', 'openUserCompositionEntry',
       'issueUserPreviewGrant', 'resolveUserPreviewComponentPin', 'resolveUserPreviewLinkURL', 'resolveUserPreviewStorageURL',
-      'saveUserPageContent', 'generateUserReadablePageTree', 'setUserWebhookURLs',
-      'editUserNode', 'saveUserPageContents', 'buildUserPageContents', 'setUserValues', 'setUserPreviewURL'
+      'saveUserCompositionContent', 'generateUserReadableCompositionTree', 'setUserWebhookURLs',
+      'editUserNode', 'saveUserCompositionContents', 'buildUserCompositionContents', 'setUserValues', 'setUserPreviewURL'
     ]
   },
   /**
@@ -280,7 +284,8 @@ const rolesUnderTest: Record<string, RoleUnderTest> = {
     allowed: [
       'listUserComponentHeaders', 'getUserComponentHeader', 'getUserComponentHeaderVersioned', 'getUserComponentHeaderDepth',
       'listUserComponents', 'getUserComponent', 'getUserComponentDefinition', 'getUserComponentDefinitionVersioned',
-      'getUserComponentSignature', 'openUserComponentSource', 'saveUserComponentBody', 'undoUserComponentBody',
+      'getUserComponentSignature', 'openUserComponentSource', 'readUserComponentTargets', 'saveUserComponentBody', 'undoUserComponentBody',
+      'saveUserComponentBodyAddingTarget', 'addUserComponentTarget', 'removeUserComponentTarget',
       'redoUserComponentBody', 'getUserComponentDefinitionDepth', 'getUserPublishedComponent',
       'listUserComposableComponents'
     ]
@@ -319,10 +324,10 @@ const rolesUnderTest: Record<string, RoleUnderTest> = {
       'registerUserComponentHeader', 'deleteUserComponentHeader',
       'listUserComponents', 'getUserComponent', 'getUserPublishedComponent',
       'listUserComposableComponents', 'createUserComponent', 'deleteUserComponent',
-      // Q4's warning rides on the permission that deletes, not on `pages:read`. Gating it on the
-      // page domain would hide it from exactly this role — the one that deletes components — and an
+      // Q4's warning rides on the permission that deletes, not on `compositions:read`. Gating it on the
+      // composition domain would hide it from exactly this role — the one that deletes components — and an
       // empty list meaning "you may not see this" reads as "nothing depends on it".
-      'listUserPagesPinningComponent'
+      'listUserCompositionsPinningComponent'
     ]
   },
   RoleAdministrator: {

@@ -12,7 +12,7 @@ import type { Attribute, ComponentHeader } from './types'
 import { importModule } from '#lib/script/testing/requests.js'
 
 /**
- * An attribute's name is its identity in a published page.
+ * An attribute's name is its identity in a published composition.
  *
  * A published node's `data` is keyed by the name a person typed; a publication's `attributeOrder`
  * lists uids, which exist so a rename does not lose the value bound to an attribute mid-edit. A
@@ -20,7 +20,7 @@ import { importModule } from '#lib/script/testing/requests.js'
  * component's parameters rests on a name naming one attribute**.
  *
  * What makes this worth refusing rather than reporting: when two collide, the second overwrites the
- * first as the tree is built, and the tree is signed *afterwards*. The page loses a value, the
+ * first as the tree is built, and the tree is signed *afterwards*. The composition loses a value, the
  * component is called with another in its place, and every signature over the result is valid.
  * Nothing downstream can discover it.
  */
@@ -102,7 +102,7 @@ describe('what counts as the same name', () => {
   })
 
   it('COMPONENTS.CATALOG-5: collides two attributes that have not been named yet', () => {
-    // They key a published page identically, so the collision is real even though neither has a name
+    // They key a published composition identically, so the collision is real even though neither has a name
     // to report. The message describes the empty name rather than quoting nothing.
     const header = headerWith(attribute('a'), attribute('b'))
 

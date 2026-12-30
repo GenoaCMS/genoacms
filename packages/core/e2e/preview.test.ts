@@ -26,20 +26,20 @@ const SETTLE_MS = 2_000
 const PROJECT = process.env.GENOACMS_TEST_GCP_PROJECT ?? 'genoacms'
 const BUCKET = process.env.GENOACMS_TEST_GCP_BUCKET ?? 'genoacms-tests'
 
-const DRAFT_TYPE = 'genoacms.pageDraft.v1' as DocumentType
+const DRAFT_TYPE = 'genoacms.compositionDraft.v1' as DocumentType
 const GRANT_TYPE = 'genoacms.previewGrant.v1' as DocumentType
 const NOT_A_WEB_URL = 'The preview URL must be an http: or https: URL without credentials'
-const INVALID_PREVIEW_URL = 'pages/invalid-preview-url: the preview URL must be empty, or an http: or https: URL without credentials'
+const INVALID_PREVIEW_URL = 'compositions/invalid-preview-url: the preview URL must be empty, or an http: or https: URL without credentials'
 
 const VALUE = 'headline'
 const SLOT = 'body'
 const COMPONENT = `E2EPreviewed${run}`
 const STRICT_COMPONENT = `E2EStrict${run}`
-const pageName = (suffix: string): string => `e2e-${run}-${suffix}`
+const compositionName = (suffix: string): string => `e2e-${run}-${suffix}`
 
-interface PageDraft { draft: true, name: string, signedAt: number, root: { nodeUid?: string, data: Record<string, unknown> } }
-type DraftEnvelope = SignedEnvelope & { payload: PageDraft }
-type GrantEnvelope = SignedEnvelope & { payload: { page: string, alg: AlgorithmName, keyId: string, publicKey: string, issuedAt: number, expiresAt: number } }
+interface CompositionDraft { draft: true, name: string, signedAt: number, root: { nodeUid?: string, data: Record<string, unknown> } }
+type DraftEnvelope = SignedEnvelope & { payload: CompositionDraft }
+type GrantEnvelope = SignedEnvelope & { payload: { composition: string, alg: AlgorithmName, keyId: string, publicKey: string, issuedAt: number, expiresAt: number } }
 interface Received { origin: string, data: { protocol: string, kind: string, id: string, draft: DraftEnvelope, grant?: GrantEnvelope } }
 
 let server: RunningServer
@@ -55,9 +55,9 @@ const once = <T>(prepare: () => Promise<T>): (() => Promise<T>) => {
   return async () => await (prepared ??= prepare())
 }
 
-const entryPath = (name: string): string => `.genoacms/pages/entries/${name}`
-const treePath = (name: string): string => `.genoacms/pages/readables/${name}`
-const buildRecordPath = (name: string): string => `.genoacms/pages/builds/${name}`
+const entryPath = (name: string): string => `.genoacms/compositions/entries/${name}`
+const treePath = (name: string): string => `.genoacms/compositions/readables/${name}`
+const buildRecordPath = (name: string): string => `.genoacms/compositions/builds/${name}`
 
 async function register (page: Page, name: string): Promise<void> {
   await visit(page, '/components/registrar')
@@ -101,18 +101,18 @@ async function publishComponents (page: Page): Promise<void> {
   await submitAndPublish(page)
 }
 
-async function createPage (page: Page, name: string, component = COMPONENT): Promise<void> {
-  await visit(page, '/components/pages')
-  await button(page, 'Create page').click()
-  const dialog = page.getByRole('dialog', { name: 'Create a new page' })
+async function createComposition (page: Page, name: string, component = COMPONENT): Promise<void> {
+  await visit(page, '/components/compositions')
+  await button(page, 'Create composition').click()
+  const dialog = page.getByRole('dialog', { name: 'Create a new composition' })
   await dialog.getByLabel('Name:').fill(name)
   await dialog.getByLabel('Component:').selectOption({ label: component })
   await dialog.getByRole('button', { name: 'Create', exact: true }).click()
-  await page.waitForURL(url => url.pathname.startsWith(`/components/pages/${name}/`), { timeout: SLOW_MS })
+  await page.waitForURL(url => url.pathname.startsWith(`/components/compositions/${name}/`), { timeout: SLOW_MS })
 }
 
-async function openPage (page: Page, name: string): Promise<void> {
-  await visit(page, `/components/pages/${name}`)
+async function openComposition (page: Page, name: string): Promise<void> {
+  await visit(page, `/components/compositions/${name}`)
   await shown(page.getByRole('heading', { name }))
 }
 
@@ -123,9 +123,9 @@ async function submitPreviewURL (page: Page, url: string): Promise<void> {
   await dialog.getByRole('button', { name: /save/i }).click()
 }
 
-async function framedPage (page: Page, name: string, url = site.url(name), component = COMPONENT): Promise<string> {
-  await createPage(page, name, component)
-  await openPage(page, name)
+async function framedComposition (page: Page, name: string, url = site.url(name), component = COMPONENT): Promise<string> {
+  await createComposition(page, name, component)
+  await openComposition(page, name)
   await submitPreviewURL(page, url)
   await reported(page, 'Edit successful')
   return name
@@ -138,7 +138,7 @@ async function pressAndWait (page: Page, name: string, outcome: string): Promise
 }
 
 async function build (page: Page, name: string): Promise<void> {
-  await openPage(page, name)
+  await openComposition(page, name)
   await pressAndWait(page, 'Build', 'Built')
 }
 
@@ -158,7 +158,7 @@ async function objectText (name: string): Promise<string> {
 }
 
 async function withStoredPreviewURL (page: Page, name: string, previewURL: string): Promise<void> {
-  await createPage(page, name)
+  await createComposition(page, name)
   const stored = parseFlatted(await objectText(entryPath(name))) as object
   await writeObject(entryPath(name), stringifyFlatted({ ...stored, previewURL }))
 }
@@ -192,10 +192,10 @@ async function draftHolding (page: Page, value: string): Promise<DraftEnvelope> 
 
 async function sendReady (page: Page, name: string): Promise<void> {
   const frame = await loadedSiteFrame(page)
-  await frame.evaluate(ready => { window.parent.postMessage({ protocol: 'genoacms.preview.v1', kind: 'ready', page: ready }, '*') }, name)
+  await frame.evaluate(ready => { window.parent.postMessage({ protocol: 'genoacms.preview.v1', kind: 'ready', composition: ready }, '*') }, name)
 }
 
-async function verifiedDelegatedDraft (message: Received['data'], pageName: string): Promise<boolean> {
+async function verifiedDelegatedDraft (message: Received['data'], compositionName: string): Promise<boolean> {
   const { grant, draft } = message
   if (grant === undefined) return false
   const { current } = await readManifestPayload()
@@ -203,7 +203,7 @@ async function verifiedDelegatedDraft (message: Received['data'], pageName: stri
   const cmsPublicKey = fromBase64(key?.publicKey ?? '')
   if (key === undefined || cmsPublicKey === undefined || grant.keyId !== current) return false
   if (!verify(grant, GRANT_TYPE, { alg: key.alg as AlgorithmName, publicKey: cmsPublicKey }).valid) return false
-  if (grant.payload.page !== pageName || draft.keyId !== grant.payload.keyId) return false
+  if (grant.payload.composition !== compositionName || draft.keyId !== grant.payload.keyId) return false
   const delegatedPublicKey = fromBase64(grant.payload.publicKey)
   if (delegatedPublicKey === undefined) return false
   return verify(draft, DRAFT_TYPE, { alg: grant.payload.alg, publicKey: delegatedPublicKey }).valid
@@ -214,7 +214,7 @@ async function navigateByLink (page: Page, name: string): Promise<void> {
     const link = Object.assign(document.createElement('a'), { href, textContent: 'e2e navigation' })
     document.querySelector('h1')?.after(link)
     Object.assign(window, { notReloaded: true })
-  }, `/components/pages/${name}`)
+  }, `/components/compositions/${name}`)
   await page.getByRole('link', { name: 'e2e navigation' }).click()
   await shown(page.getByRole('heading', { name }))
   await expect.poll(() => siteFrame(page)?.url(), { timeout: SLOW_MS }).toBe(site.url(name))
@@ -222,12 +222,12 @@ async function navigateByLink (page: Page, name: string): Promise<void> {
 }
 
 async function expectNotFramed (page: Page, name: string): Promise<void> {
-  await openPage(page, name)
+  await openComposition(page, name)
   await reported(page, NOT_A_WEB_URL)
   expect(await page.locator('iframe').count()).toBe(0)
 }
 
-describe.skipIf(!enabled).sequential('page preview through the running server', { timeout: TEST_TIMEOUT_MS }, () => {
+describe.skipIf(!enabled).sequential('composition preview through the running server', { timeout: TEST_TIMEOUT_MS }, () => {
   beforeAll(async () => {
     await removeInstance()
     site = await startPreviewSite()
@@ -244,14 +244,14 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
     await removeInstance()
   }, TEARDOWN_TIMEOUT_MS)
 
-  describe('a page never built', () => {
-    const neverBuilt = once(async () => await framedPage(session.page, pageName('never-built')))
+  describe('a composition never built', () => {
+    const neverBuilt = once(async () => await framedComposition(session.page, compositionName('never-built')))
 
-    it('COMPONENTS.J-9a, COMPONENTS.PREVIEW-1, COMPONENTS.PREVIEW-2, COMPONENTS.PREVIEW-3: a page never built is previewed when it opens', async () => {
+    it('COMPONENTS.J-9a, COMPONENTS.PREVIEW-1, COMPONENTS.PREVIEW-2, COMPONENTS.PREVIEW-3: a composition never built is previewed when it opens', async () => {
       const { page } = session
       const name = await neverBuilt()
 
-      await openPage(page, name)
+      await openComposition(page, name)
       const draft = await latestDraft(page)
       await settle(page)
 
@@ -266,7 +266,7 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
       const { page } = session
       const name = await neverBuilt()
 
-      await openPage(page, name)
+      await openComposition(page, name)
       await latestDraft(page)
 
       expect(await readStoredJSON(treePath(name))).toBeUndefined()
@@ -274,9 +274,9 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
     })
   })
 
-  describe('a built page', () => {
+  describe('a built composition', () => {
     const built = once(async () => {
-      const name = await framedPage(session.page, pageName('built'))
+      const name = await framedComposition(session.page, compositionName('built'))
       await build(session.page, name)
       return name
     })
@@ -287,11 +287,11 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
       expect(await readStoredJSON(buildRecordPath(name))).toEqual({ contentsDigest: expect.stringMatching(/^[0-9a-f]{64}$/) })
     })
 
-    it('COMPONENTS.J-9a, COMPONENTS.PREVIEW-3, COMPONENTS.PREVIEW-5: a built page still sends an initial delegated draft with nodeUid on opening', async () => {
+    it('COMPONENTS.J-9a, COMPONENTS.PREVIEW-3, COMPONENTS.PREVIEW-5: a built composition still sends an initial delegated draft with nodeUid on opening', async () => {
       const { page } = session
       const name = await built()
 
-      await openPage(page, name)
+      await openComposition(page, name)
       const draft = await latestDraft(page)
       const messages = await received(page)
 
@@ -301,17 +301,17 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
     })
   })
 
-  describe('an open page', () => {
-    async function openFramedPage (page: Page, suffix: string): Promise<string> {
-      const name = await framedPage(page, pageName(suffix))
-      await openPage(page, name)
+  describe('an open composition', () => {
+    async function openFramedComposition (page: Page, suffix: string): Promise<string> {
+      const name = await framedComposition(page, compositionName(suffix))
+      await openComposition(page, name)
       await latestDraft(page)
       return name
     }
 
     it('COMPONENTS.J-9a, COMPONENTS.PREVIEW-3: each save sends a draft holding the saved value', async () => {
       const { page } = session
-      await openFramedPage(page, 'each-save')
+      await openFramedComposition(page, 'each-save')
       const previous = await latestDraft(page)
 
       await saveValue(page, `saved ${run}`)
@@ -322,7 +322,7 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
 
     it('COMPONENTS.J-9a, COMPONENTS.PREVIEW-3: a ready is answered with the latest draft', async () => {
       const { page } = session
-      const name = await openFramedPage(page, 'ready')
+      const name = await openFramedComposition(page, 'ready')
       await saveValue(page, `first ${run}`)
       await draftHolding(page, `first ${run}`)
       await saveValue(page, `second ${run}`)
@@ -338,7 +338,7 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
 
     it('COMPONENTS.J-9a, COMPONENTS.PREVIEW-3: typing sends a live draft without saving', async () => {
       const { page } = session
-      await openFramedPage(page, 'typed')
+      await openFramedComposition(page, 'typed')
       await settle(page)
       const typed = `typed ${run}`
 
@@ -350,7 +350,7 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
 
     it('COMPONENTS.J-9a, COMPONENTS.PREVIEW-4: an accepted draft shows nothing', async () => {
       const { page } = session
-      await openFramedPage(page, 'accepted')
+      await openFramedComposition(page, 'accepted')
 
       await saveValue(page, `accepted ${run}`)
       await draftHolding(page, `accepted ${run}`)
@@ -363,9 +363,9 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
   describe('a draft that cannot be shown', () => {
     it('COMPONENTS.J-9b, COMPONENTS.PREVIEW-4: a refused draft is shown', async () => {
       const { page } = session
-      const name = pageName('refused')
-      await framedPage(page, name, site.url(name, 'node-unpublished: Hero'))
-      await openPage(page, name)
+      const name = compositionName('refused')
+      await framedComposition(page, name, site.url(name, 'node-unpublished: Hero'))
+      await openComposition(page, name)
 
       await saveValue(page, `refused ${run}`)
 
@@ -374,22 +374,22 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
 
     it('COMPONENTS.J-9b, COMPONENTS.PREVIEW-1, COMPONENTS.PREVIEW-4: a slot under its minimum is shown as unavailable', async () => {
       const { page } = session
-      const name = pageName('strict')
-      await framedPage(page, name, site.url(name), STRICT_COMPONENT)
+      const name = compositionName('strict')
+      await framedComposition(page, name, site.url(name), STRICT_COMPONENT)
 
-      await openPage(page, name)
+      await openComposition(page, name)
 
-      await reported(page, /Preview unavailable: pages\/slot-under-minimum: /)
+      await reported(page, /Preview unavailable: compositions\/slot-under-minimum: /)
       await settle(page)
       expect(await received(page)).toEqual([])
     })
   })
 
   describe('a preview URL of another scheme', () => {
-    it('COMPONENTS.J-9c, COMPONENTS.PAGE-6: a javascript: preview URL is refused in the dialog', async () => {
+    it('COMPONENTS.J-9c, COMPONENTS.COMPOSITION-6: a javascript: preview URL is refused in the dialog', async () => {
       const { page } = session
-      const name = await framedPage(page, pageName('dialog'))
-      await openPage(page, name)
+      const name = await framedComposition(page, compositionName('dialog'))
+      await openComposition(page, name)
 
       await submitPreviewURL(page, 'javascript:parent.ran=1')
 
@@ -401,15 +401,15 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
     })
   })
 
-  describe('navigating between pages', () => {
-    it('COMPONENTS.J-9a, COMPONENTS.PREVIEW-3: navigating to another page opens it afresh', async () => {
+  describe('navigating between compositions', () => {
+    it('COMPONENTS.J-9a, COMPONENTS.PREVIEW-3: navigating to another composition opens it afresh', async () => {
       const { page } = session
-      const a = await framedPage(page, pageName('a'))
+      const a = await framedComposition(page, compositionName('a'))
       await build(page, a)
       await saveValue(page, `changed ${run}`)
-      const b = await framedPage(page, pageName('b'))
+      const b = await framedComposition(page, compositionName('b'))
       await build(page, b)
-      await openPage(page, a)
+      await openComposition(page, a)
       expect((await latestDraft(page)).payload.name).toBe(a)
 
       await navigateByLink(page, b)
@@ -427,7 +427,7 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
   describe('a preview URL stored already', () => {
     it('COMPONENTS.J-9c, COMPONENTS.PREVIEW-2: a stored preview URL with credentials is not framed', async () => {
       const { page } = session
-      const name = pageName('credentials')
+      const name = compositionName('credentials')
       await withStoredPreviewURL(page, name, 'https://user:pass@127.0.0.1:1/')
 
       await expectNotFramed(page, name)
@@ -435,7 +435,7 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
 
     it('COMPONENTS.J-9c, COMPONENTS.PREVIEW-2: a stored javascript: preview URL is not framed', async () => {
       const { page } = session
-      const name = pageName('scripted')
+      const name = compositionName('scripted')
       await withStoredPreviewURL(page, name, 'javascript:parent.ran=1')
 
       await expectNotFramed(page, name)
@@ -447,10 +447,10 @@ describe.skipIf(!enabled).sequential('page preview through the running server', 
   describe('a live delegated preview', () => {
     it('SDK.J-2c, COMPONENTS.PREVIEW-2, COMPONENTS.PREVIEW-3, SDK.PREVIEW-5: live typing updates preview before save, click selects node, presets resize', async () => {
       const { page } = session
-      const name = pageName('live')
-      await createPage(page, name)
+      const name = compositionName('live')
+      await createComposition(page, name)
       const rootUid = new URL(page.url()).pathname.split('/').pop() ?? ''
-      await openPage(page, name)
+      await openComposition(page, name)
       await submitPreviewURL(page, site.url(name, undefined, rootUid))
       await reported(page, 'Edit successful')
       await page.reload()

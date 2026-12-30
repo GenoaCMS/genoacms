@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest'
+import { Worker } from 'node:worker_threads'
+import { GUARD_EXHAUSTED } from '@genoacms/internal/guards'
 import type { Attribute, ComponentHeaderAttributes } from '@genoacms/internal/attributes'
 import type { ComponentShape } from '@genoacms/internal/languageAdapter'
 import { assemble } from '../emit.js'
@@ -205,3 +207,116 @@ describe('what a consumer receives', () => {
     expect(result.executableCode).not.toContain('__GenoaBudgets')
   })
 })
+
+type EntryFunction = (heading: string, net: () => Promise<unknown>, bridge: undefined, dom: object, passthrough: object) => unknown
+
+const DOM = { element: () => ({}), text: (value: string) => value, fragment: () => ({}) }
+
+const moduleUrl = async (body: string, ceilings: Partial<GuardBudgets>): Promise<string> => {
+  const request = { body, shape: heading, platform: 'web-esmodule', ceilings: { ...CEILINGS, ...ceilings }, fetchOrigins: [] }
+  const { executableCode, diagnostics } = await adapter.compileBundle(request)
+  if (typeof executableCode !== 'string') throw new Error(`no code: ${JSON.stringify(diagnostics)}`)
+  return `data:text/javascript;base64,${Buffer.from(executableCode).toString('base64')}`
+}
+
+const executed = async (body: string, ceilings: Partial<GuardBudgets> = {}): Promise<unknown> => {
+  const { default: component } = await import(/* @vite-ignore */ await moduleUrl(body, ceilings)) as { default: EntryFunction }
+  return component('abc', async () => {}, undefined, DOM, {})
+}
+
+const exhaustedBy = (guard: string) => expect.objectContaining({ name: GUARD_EXHAUSTED, guard })
+
+const countedExactly = async (body: string, count: number): Promise<void> => {
+  await expect(executed(body, { fuel: count })).resolves.toBeDefined()
+  await expect(executed(body, { fuel: count - 1 })).rejects.toEqual(exhaustedBy('fuel'))
+}
+
+const lines = (...each: string[]): string => each.join('\n')
+
+const COUNTED_BEFORE = [
+  { name: 'a loop', count: 3, body: lines('for (let i = 0; i < 3; i++) {}', 'return heading') },
+  { name: 'a function', count: 2, body: lines('function f () {}', 'f()', 'f()', 'return heading') },
+  { name: 'an arrow', count: 2, body: lines('const f = () => 1', 'f()', 'f()', 'return heading') },
+  { name: 'a method', count: 2, body: lines('const a = { m () {} }', 'a.m()', 'a.m()', 'return heading') }
+]
+
+const NOT_COUNTED_BEFORE = [
+  { name: 'a getter', count: 2, body: lines('const a = { get v () { return 1 } }', 'return String(a.v + a.v)') },
+  { name: 'a setter', count: 2, body: lines('const a = { set v (value: number) {} }', 'a.v = 1', 'a.v = 2', 'return heading') },
+  { name: 'a constructor', count: 2, body: lines('class A { constructor () {} }', 'new A()', 'new A()', 'return heading') },
+  { name: 'a field', count: 2, body: lines('class A { v = heading.length }', 'new A()', 'new A()', 'return heading') },
+  { name: 'a static field', count: 2, body: lines('class A { static v = heading.length; static w = heading.length }', 'return String(A.v + A.w)') },
+  { name: 'a default', count: 3, body: lines('function f (n = heading.length) { return n }', 'f()', 'f(2)', 'return heading') },
+  { name: 'a default in an object pattern', count: 3, body: lines('function f ({ n = heading.length }: { n?: number }) { return n }', 'f({})', 'f({ n: 2 })', 'return heading') },
+  { name: 'a default in a nested array pattern', count: 2, body: lines('const f = ({ a: [n = heading.length] }: { a: number[] }) => n', 'f({ a: [] })', 'return heading') }
+]
+
+describe('what the limits count', () => {
+  it.each(COUNTED_BEFORE)('COMPONENTS.CODE-10: each spends one: $name', async ({ body, count }) => {
+    await countedExactly(body, count)
+  })
+
+  it.each(NOT_COUNTED_BEFORE)('COMPONENTS.CODE-10: each spends one: $name', async ({ body, count }) => {
+    await countedExactly(body, count)
+  })
+
+  it.each([
+    { name: 'a getter', body: lines('const a: { v: number } = { get v (): number { return this.v } }', 'return String(a.v)') },
+    { name: 'a setter', body: lines('const a = { set v (value: number) { this.v = value } }', 'a.v = 1', 'return heading') },
+    { name: 'a constructor', body: lines('class A { constructor () { new A() } }', 'new A()', 'return heading') },
+    { name: 'a default', body: lines('function f (x: unknown = f()): unknown { return x }', 'f()', 'return heading') },
+    { name: 'a default in a pattern', body: lines('function f ({ x = f({}) }: { x?: unknown }): unknown { return x }', 'f({})', 'return heading') },
+    { name: 'a field without a constructor', body: lines('class A { x: unknown = new A() }', 'new A()', 'return heading') }
+  ])('COMPONENTS.CODE-10: calls nest to the ceiling: $name', async ({ body }) => {
+    await expect(executed(body, { depth: 8 })).rejects.toEqual(exhaustedBy('depth'))
+  })
+
+  it('COMPONENTS.CODE-10: a getter that reads itself twice is stopped', async () => {
+    const body = lines(
+      'let level = 0',
+      'const a: { v: number } = { get v (): number { if (level === 40) return 0; level++; const sum = this.v + this.v; level--; return sum } }',
+      'return String(a.v)'
+    )
+    const url = await moduleUrl(body, {})
+
+    expect(await thrownWithin(url, 1000)).toEqual({ name: GUARD_EXHAUSTED, guard: 'fuel' })
+  })
+
+  it.each([
+    { name: 'a body that only returns a node', body: 'return dom.text(heading)', value: 'abc' },
+    { name: 'super() in a constructor', body: lines('class A { n: number; constructor (n: number) { this.n = n } }', 'class B extends A { constructor () { super(heading.length) } }', 'return new B().n'), value: 3 },
+    { name: 'a field of this', body: lines('class A { one = heading.length; two = this.one * 2 }', 'return new A().two'), value: 6 },
+    { name: 'defaults that use the parameter before', body: lines('function f (a: number, b = a * 3, c = b + a) { return c }', 'return f(2)'), value: 8 },
+    { name: 'defaults that use this and arguments', body: lines('const a = { n: 2, f (x = this.n, y = arguments.length) { return x + y } }', 'return a.f()'), value: 2 },
+    { name: 'the names of functions written as defaults', body: lines('function f (one = () => 1, { two = function () {} }: any = {}) { return one.name + two.name }', 'return f()'), value: 'onetwo' }
+  ])('COMPONENTS.CODE-10: counting changes no value: $name', async ({ body, value }) => {
+    expect(await executed(body)).toEqual(value)
+  })
+})
+
+const RUN_IN_WORKER = `
+const { parentPort, workerData } = require('node:worker_threads')
+import(workerData).then(({ default: component }) => {
+  try {
+    component('abc', async () => {}, undefined, { text: value => value }, {})
+    parentPort.postMessage({ returned: true })
+  } catch (error) {
+    parentPort.postMessage({ name: error.name, guard: error.guard })
+  }
+})
+`
+
+async function thrownWithin (url: string, milliseconds: number): Promise<unknown> {
+  const worker = new Worker(RUN_IN_WORKER, { eval: true, workerData: url })
+  let timer: NodeJS.Timeout | undefined
+  try {
+    return await new Promise((resolve, reject) => {
+      timer = setTimeout(() => { resolve({ stillRunningAfter: milliseconds }) }, milliseconds)
+      worker.once('message', resolve)
+      worker.once('error', reject)
+    })
+  } finally {
+    clearTimeout(timer)
+    await worker.terminate()
+  }
+}

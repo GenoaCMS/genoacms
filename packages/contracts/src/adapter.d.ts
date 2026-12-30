@@ -17,6 +17,8 @@ interface AdapterDescriptor<Kind extends string, O extends object> {
 interface LanguageDescriptor<O extends object> extends AdapterDescriptor<'language', O> {
   /** The language the adapter is for, such as 'typescript'. The runtime's instance has the same. */
   readonly language: string
+  /** The platforms it compiles for, at least one. The first is offered first. */
+  readonly platforms: readonly string[]
 }
 
 interface AdapterContext {

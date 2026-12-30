@@ -69,8 +69,8 @@ const secretsDescriptor = descriptorModule("{ kind: 'secrets', runtime: 'fake-se
 const devOnlySecretsDescriptor = descriptorModule("{ kind: 'secrets', runtime: 'fake-dev-secrets/runtime', developmentOnly: true }")
 const authDescriptor = descriptorModule("{ kind: 'authentication', runtime: 'fake-auth/runtime', secretOptions: { credentials: 'json' } }")
 const loggingDescriptor = descriptorModule("{ kind: 'logging', runtime: 'fake-logging/runtime', secretOptions: { credentials: 'json' } }")
-const languageDescriptor = descriptorModule("{ kind: 'language', language: 'typescript', runtime: 'fake-language/runtime' }")
-const liquidDescriptor = descriptorModule("{ kind: 'language', language: 'liquid', runtime: 'fake-liquid-language/runtime' }")
+const languageDescriptor = descriptorModule("{ kind: 'language', language: 'typescript', platforms: ['web-esmodule'], runtime: 'fake-language/runtime' }")
+const liquidDescriptor = descriptorModule("{ kind: 'language', language: 'liquid', platforms: ['web-esmodule'], runtime: 'fake-liquid-language/runtime' }")
 const deploymentDescriptor = descriptorModule(`{
   kind: 'deployment',
   secretOptions: { credentials: 'json' },

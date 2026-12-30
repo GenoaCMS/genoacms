@@ -15,9 +15,9 @@ describe('the agent ceiling', () => {
     const { exceedsAgentCeiling, isAgentSubject } = await ceiling()
 
     for (const permission of [...CONFIGURATION_PERMISSIONS, '*']) {
-      expect(exceedsAgentCeiling(grantsOf('pages:read', permission)), permission).toBe(true)
+      expect(exceedsAgentCeiling(grantsOf('compositions:read', permission)), permission).toBe(true)
     }
-    expect(exceedsAgentCeiling(grantsOf('pages:read', 'pages:structure_edit', 'components:code'))).toBe(false)
+    expect(exceedsAgentCeiling(grantsOf('compositions:read', 'compositions:structure_edit', 'components:code'))).toBe(false)
     expect(isAgentSubject('agent:writer')).toBe(true)
     expect(isAgentSubject('writer')).toBe(false)
   })
@@ -25,11 +25,11 @@ describe('the agent ceiling', () => {
   it('AGENT.ACCOUNT-5: a role granting config:webhooks:manage exceeds the ceiling', async () => {
     const { exceedsAgentCeiling } = await ceiling()
 
-    expect(exceedsAgentCeiling(grantsOf('pages:read', 'config:webhooks:manage'))).toBe(true)
+    expect(exceedsAgentCeiling(grantsOf('compositions:read', 'config:webhooks:manage'))).toBe(true)
   })
 
   it('AGENT.ACCOUNT-5: an agent whose roles exceed the ceiling anyway resolves with no grants', () => {
-    const roles: Role[] = [{ name: 'Keys', grants: grantsOf('pages:read', 'config:keys:manage') }]
+    const roles: Role[] = [{ name: 'Keys', grants: grantsOf('compositions:read', 'config:keys:manage') }]
     const source = {
       available: true as const,
       roles,

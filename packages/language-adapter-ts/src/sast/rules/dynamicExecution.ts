@@ -1,7 +1,19 @@
-import { Node, SyntaxKind } from 'ts-morph'
-import type { CallExpression, SourceFile } from 'ts-morph'
+import { Node } from 'ts-morph'
+import type { SourceFile } from 'ts-morph'
 import type { SecurityRuleDiagnostic } from '@genoacms/internal/languageAdapter'
-import { violation, freeReferences, callsTo, accessesNamed, accessTargetText } from '../nodes.js'
+import {
+  violation,
+  freeNames,
+  freeCallsTo,
+  readsOf,
+  changesIn,
+  changesWhatIsShared,
+  isBuiltInObject,
+  choicesOf
+} from '../nodes.js'
+import type { Platform, Read, RuleContext, Use } from '../nodes.js'
+import { isAllowedName } from '../names.js'
+import { NETWORK } from './moduleIsolation.js'
 
 /**
  * The rules that stop a component reaching outside itself: `SAST-01`, `SAST-02`, `SAST-03`.
@@ -30,51 +42,34 @@ const isCodeString = (node: Node): boolean =>
  * source that builds its real behavior from a string attests to nothing an author or reviewer read.
  */
 const noDynamicEvaluation = (sourceFile: SourceFile): SecurityRuleDiagnostic[] => {
-  const named = EVALUATORS.flatMap(name =>
-    freeReferences(sourceFile, name).map(id => violation(
+  const named = freeNames(sourceFile)
+    .filter(use => EVALUATORS.includes(use.name))
+    .map(({ name, node }) => violation(
       'SAST-01',
       sourceFile,
-      id.getStart(),
+      node.getStart(),
       `\`${name}\` turns text into code, so what runs is not what was signed. It is not available ` +
       'to a component.'
     ))
-  )
 
   // `setTimeout(() => {...})` is ordinary; `setTimeout('...')` is `eval` with a delay. Only the
   // string form is refused, so the rule does not cost authors the legitimate one.
-  const deferred = DEFERRED.flatMap(name =>
-    callsTo(sourceFile, name)
-      .filter(call => {
-        const first = call.getArguments()[0]
-        return first !== undefined && isCodeString(first)
-      })
-      .map(call => violation(
-        'SAST-01',
-        sourceFile,
-        call.getStart(),
-        `\`${name}\` with a string argument evaluates that string as code. Pass a function instead.`
-      ))
-  )
+  const deferred = freeCallsTo(sourceFile, DEFERRED)
+    .filter(({ call }) => {
+      const first = call.getArguments()[0]
+      return first !== undefined && choicesOf(first).some(isCodeString)
+    })
+    .map(({ name, call }) => violation(
+      'SAST-01',
+      sourceFile,
+      call.getStart(),
+      `\`${name}\` with a string argument evaluates that string as code. Pass a function instead.`
+    ))
 
   return [...named, ...deferred]
 }
 
-/**
- * The globals a component may not name.
- *
- * `document` is **deliberately absent**: a component compiled for the web returns DOM, so it has to
- * be able to build nodes. What is banned is the one property that is not about building anything.
- */
-/**
- * Names that reach outside the component, refused as names.
- *
- * `document` is here for the reason the others are, and it was missed: from it a component reaches
- * `defaultView` and therefore `window`, `eval`, `localStorage` and the network, in one hop through a
- * name nothing banned. Refusing the members instead would not have worked — a property on a runtime
- * value is reachable by computed access, which is the whole reason these are banned as names.
- *
- * What a component builds nodes with instead is the `dom` parameter, supplied by the consumer's SDK.
- */
+// WASM.SOURCE-2
 const BANNED_GLOBALS = [
   'globalThis', 'window', 'global', 'process', 'localStorage', 'document',
   // `navigator` carries `sendBeacon`, which is a network call, and a good deal else besides.
@@ -89,46 +84,76 @@ const BANNED_GLOBALS = [
   'arguments'
 ]
 
+interface NameRule {
+  refused: (sourceFile: SourceFile) => Use[]
+  message: (name: string) => string
+}
+
+// COMPONENTS.CODE-11
+const unlistedNames = (sourceFile: SourceFile): Use[] => {
+  const answeredElsewhere = [...EVALUATORS, ...NETWORK]
+  const loading = new Set(freeCallsTo(sourceFile, ['require']).map(call => call.node))
+  return freeNames(sourceFile).filter(({ name, node }) =>
+    !isAllowedName(name) && !answeredElsewhere.includes(name) && !loading.has(node))
+}
+
+// WASM.SOURCE-2
+const bannedGlobals = (sourceFile: SourceFile): Use[] =>
+  freeNames(sourceFile).filter(use => BANNED_GLOBALS.includes(use.name))
+
+const NAME_RULES: Record<Platform, NameRule> = {
+  'web-esmodule': {
+    refused: unlistedNames,
+    message: name =>
+      `\`${name}\` is not declared here, and is not a name a component may use. A component gets ` +
+      'everything else as a parameter.'
+  },
+  wasm: {
+    refused: bannedGlobals,
+    message: name =>
+      `\`${name}\` reaches the environment the component runs in. A component receives everything ` +
+      'it may use as a parameter.'
+  }
+}
+
+const refusedUses = (sourceFile: SourceFile, { refused, message }: NameRule): SecurityRuleDiagnostic[] =>
+  refused(sourceFile).map(({ name, node }) => violation('SAST-02', sourceFile, node.getStart(), message(name)))
+
+// COMPONENTS.CODE-12
+const readsOfThePage = (sourceFile: SourceFile): SecurityRuleDiagnostic[] =>
+  readsOf(sourceFile, ['ownerDocument', 'defaultView']).map(({ member, node }) => violation(
+    'SAST-02',
+    sourceFile,
+    node.getStart(),
+    `\`${member}\` leads from a node to the page, which a component may not reach.`
+  ))
+
 /**
  * `SAST-02` — no global scope access.
  *
  * Banning the name is also what closes computed access: `globalThis['ev' + 'al']` cannot be resolved
  * statically, and does not need to be, because `globalThis` cannot be named to begin with.
  */
-const noGlobalScopeAccess = (sourceFile: SourceFile): SecurityRuleDiagnostic[] => {
-  const globals = BANNED_GLOBALS.flatMap(name =>
-    freeReferences(sourceFile, name).map(id => violation(
-      'SAST-02',
-      sourceFile,
-      id.getStart(),
-      `\`${name}\` reaches the environment the component runs in. A component receives everything ` +
-      'it may use as a parameter.'
-    ))
-  )
+const noGlobalScopeAccess = (sourceFile: SourceFile, { platform }: RuleContext): SecurityRuleDiagnostic[] => [
+  ...refusedUses(sourceFile, NAME_RULES[platform]),
+  ...readsOfThePage(sourceFile)
+]
 
-  // Not `document` itself, which a component needs to build the nodes it returns.
-  const cookies = accessesNamed(sourceFile, 'cookie')
-    .filter(node => accessTargetText(node) === 'document')
-    .map(node => violation(
-      'SAST-02',
-      sourceFile,
-      node.getStart(),
-      '`document.cookie` reads and writes credentials belonging to the host application.'
-    ))
+const PROTOTYPE_CHANGE =
+  "Changing a prototype changes objects the component never created, including the host application's."
 
-  return [...globals, ...cookies]
+const SHARED_CHANGE = 'This changes something every script of the page uses, not only this component.'
+
+// COMPONENTS.CODE-12
+const PROTOTYPE_READS: Readonly<Record<string, string>> = {
+  ['__proto__']: '`__proto__` reaches the prototype of an object the component did not create.',
+  constructor: '`.constructor` is how `Function` is reached without naming it, so it is refused with the ' +
+    'evaluators.',
+  setPrototypeOf: PROTOTYPE_CHANGE
 }
 
-/** Reaching a prototype, by whichever spelling. */
-const MUTATORS = ['setPrototypeOf', 'defineProperty', 'defineProperties']
-
-/** Whether what is being modified is a prototype, or `Object` itself. */
-const targetsPrototype = (call: CallExpression): boolean => {
-  const target = call.getArguments()[0]
-  if (target === undefined) return false
-  const text = target.getText()
-  return /(^|\.)prototype$/.test(text) || text === 'Object'
-}
+const isPrototypeRead = ({ member, from }: Read): boolean =>
+  member !== 'setPrototypeOf' || from.some(isBuiltInObject)
 
 /**
  * `SAST-03` — no prototype manipulation.
@@ -139,42 +164,17 @@ const targetsPrototype = (call: CallExpression): boolean => {
  * exactly the evasion a rule banning only the obvious spellings would miss.
  */
 const noPrototypeManipulation = (sourceFile: SourceFile): SecurityRuleDiagnostic[] => {
-  const proto = accessesNamed(sourceFile, '__proto__').map(node => violation(
-    'SAST-03',
-    sourceFile,
-    node.getStart(),
-    '`__proto__` reaches the prototype of an object the component did not create.'
-  ))
+  const reads = readsOf(sourceFile, Object.keys(PROTOTYPE_READS)).filter(isPrototypeRead)
+  const alreadyReported = new Set(reads.map(read => read.node))
+  const changes = changesIn(sourceFile)
+    .filter(change => !alreadyReported.has(change.node) && changesWhatIsShared(change))
 
-  const constructors = accessesNamed(sourceFile, 'constructor').map(node => violation(
-    'SAST-03',
-    sourceFile,
-    node.getStart(),
-    '`.constructor` is how `Function` is reached without naming it, so it is refused with the ' +
-    'evaluators.'
-  ))
-
-  const mutations = sourceFile
-    .getDescendantsOfKind(SyntaxKind.CallExpression)
-    .filter(call => {
-      const callee = call.getExpression()
-      if (!Node.isPropertyAccessExpression(callee)) return false
-      if (callee.getExpression().getText() !== 'Object') return false
-      if (!MUTATORS.includes(callee.getName())) return false
-      // `Object.defineProperty(own, ...)` on the component's own object is ordinary; the fault is
-      // doing it to a prototype, which changes objects the component never created.
-      return callee.getName() === 'setPrototypeOf' || targetsPrototype(call)
-    })
-    .map(call => violation(
-      'SAST-03',
-      sourceFile,
-      call.getStart(),
-      'Changing a prototype changes objects the component never created, including the host ' +
-      "application's."
-    ))
-
-  return [...proto, ...constructors, ...mutations]
+  return [
+    ...reads.map(({ member, node }) =>
+      violation('SAST-03', sourceFile, node.getStart(), PROTOTYPE_READS[member])),
+    ...changes.map(({ node }) => violation('SAST-03', sourceFile, node.getStart(), SHARED_CHANGE))
+  ]
 }
 
 export { noDynamicEvaluation, noGlobalScopeAccess, noPrototypeManipulation }
-export { EVALUATORS, DEFERRED, BANNED_GLOBALS, MUTATORS as PROTOTYPE_MUTATORS }
+export { EVALUATORS, DEFERRED, BANNED_GLOBALS }

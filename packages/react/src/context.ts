@@ -1,12 +1,12 @@
 import { createContext, createElement, useContext, type ComponentType, type ReactNode } from 'react'
-import type { Genoa, NodeFailure, Page, PageView, ResolvedNode } from '@genoacms/sdk'
+import type { Genoa, NodeFailure, Composition, CompositionView, ResolvedNode } from '@genoacms/sdk'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type ReactComponent = ComponentType<any>
-type ReactView = PageView<ReactComponent>
+type ReactView = CompositionView<ReactComponent>
 
-interface GenoaPageProps {
-  page: Page
+interface GenoaCompositionProps {
+  composition: Composition
   passthrough?: Record<string, unknown>
   onrefused?: (reason: string) => void
   onfailure?: (failure: NodeFailure) => void
@@ -19,20 +19,20 @@ interface ChildrenProps {
 const GenoaContext = createContext<Genoa | undefined>(undefined)
 const ViewContext = createContext<ReactView | undefined>(undefined)
 
-/** Provides the hoisted SDK to every `GenoaPage` inside it. */
+/** Provides the hoisted SDK to every `GenoaComposition` inside it. */
 const GenoaProvider = ({ genoa, children }: { genoa: Genoa, children: ReactNode }): ReactNode =>
   createElement(GenoaContext.Provider, { value: genoa }, children)
 
 const useProvidedGenoa = (): Genoa => {
   const genoa = useContext(GenoaContext)
-  if (genoa === undefined) throw new Error('genoa-not-provided: GenoaPage is outside a provided hoist')
+  if (genoa === undefined) throw new Error('genoa-not-provided: GenoaComposition is outside a provided hoist')
   return genoa
 }
 
 const useProvidedView = (): ReactView => {
   const view = useContext(ViewContext)
   if (view === undefined) {
-    throw new Error('genoa-not-provided: Children is outside a GenoaPage or a mounted component')
+    throw new Error('genoa-not-provided: Children is outside a GenoaComposition or a mounted component')
   }
   return view
 }
@@ -49,4 +49,4 @@ const useGenoaNode = (): Record<string, string> => {
 }
 
 export { GenoaProvider, ViewContext, NodeUidContext, useProvidedGenoa, useProvidedView, useGenoaNode, useGenoaNodeUid }
-export type { ReactComponent, ReactView, GenoaPageProps, ChildrenProps }
+export type { ReactComponent, ReactView, GenoaCompositionProps, ChildrenProps }

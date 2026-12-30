@@ -1,7 +1,7 @@
 import { form, getRequestEvent } from '$app/server'
 import { deleteUserComponent, getUserComponent } from '#lib/script/components/editor/user.server.js'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
-import { isComponentInUse } from '#lib/script/components/page/tree/dependents.server.js'
+import { isComponentInUse } from '#lib/script/components/composition/tree/dependents.server.js'
 import { validator } from '@exodus/schemasafe'
 import { componentDeletionSchema } from '#lib/script/components/editor/schemas.js'
 import { formats } from '#lib/script/database/validators.js'
@@ -18,7 +18,7 @@ export const deleteComponentRemote = form('unchecked', async (data: { uid: strin
   try {
     await deleteUserComponent(ctx, component)
   } catch (error) {
-    // A component a published page is built on is refused, and the message names the pages. Returned
+    // A component a published composition is built on is refused, and the message names the compositions. Returned
     // in the same shape as every other refusal so the dialog reports it where it already reports the
     // confirmation mismatch.
     if (isComponentInUse(error)) return { status: 'fail', text: (error as Error).message }

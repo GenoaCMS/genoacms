@@ -108,7 +108,7 @@ const config = defineConfig({
                   to: '/guide/agents/'
                 },
                 {
-                  title: 'Page webhooks',
+                  title: 'Composition webhooks',
                   to: '/guide/webhooks/'
                 },
                 {
@@ -137,12 +137,16 @@ const config = defineConfig({
               title: 'Consumers',
               items: [
                 {
-                  title: 'Rendering pages in your app',
+                  title: 'Rendering compositions in your app',
                   to: '/guide/consumer/'
                 },
                 {
                   title: 'Components in Liquid',
                   to: '/guide/liquid/'
+                },
+                {
+                  title: 'Components for WebAssembly',
+                  to: '/guide/wasm/'
                 },
                 {
                   title: 'Adding a language',
@@ -155,6 +159,10 @@ const config = defineConfig({
             {
               title: 'Client SDK',
               items: [
+                {
+                  title: 'Components for other platforms',
+                  to: '/reference/sdk/'
+                },
                 {
                   title: 'Documents a consumer receives',
                   to: '/reference/sdk/documents/'

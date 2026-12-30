@@ -102,12 +102,8 @@ describeRule('SAST-05', {
     // Aliased, and allowed: following the alias has to reach the accepting answer too, or the rule
     // would be refusing every aliased call rather than checking the origin behind it.
     { body: 'const b = bridge; return b.fetch("https://api.example.com/x")', fetchOrigins: ALLOWED },
-    /*
-     * Some other object's `fetch`, on a name nothing declares. It is not the bridge, so the origin
-     * rule has nothing to say about it — and the name resolves to nothing at run time either, so the
-     * component fails on its own. Treating every undeclared name as the bridge would refuse this.
-     */
-    { body: 'return whatever.fetch("https://elsewhere.test/x")', fetchOrigins: ALLOWED }
+    // COMPONENTS.CODE-11
+    { body: 'return console.fetch("https://elsewhere.test/x")', fetchOrigins: ALLOWED }
   ]
 })
 

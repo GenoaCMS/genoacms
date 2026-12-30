@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
 import { inject } from 'vitest'
+import { parse as parseFlatted, stringify as stringifyFlatted } from 'flatted'
 import { Storage } from '@google-cloud/storage'
 import runtime from '@genoacms/adapter-gcp/storage/runtime'
 
@@ -61,4 +62,12 @@ export async function writeObject (name: string, data: string): Promise<void> {
 export async function deleteObjects (names: string[]): Promise<void> {
   const storage = await runtime.create({ projectId }, { name: 'e2e', resources: [bucket] })
   await Promise.all(names.map(async name => { await storage.deleteObject({ bucket, name }) }))
+}
+
+/** Rewrites the builds that the publication pointer of a component names (COMPONENTS.PUBLICATION-8). */
+export async function setPointerBuilds (uid: string, builds: Array<{ platform: string, platformBound: boolean }>): Promise<void> {
+  const file = testBucket().file(`.genoacms/components/publications/${uid}.json`)
+  const [content] = await file.download()
+  const pointer = parseFlatted(content.toString('utf8')) as Record<string, unknown>
+  await file.save(stringifyFlatted({ ...pointer, builds }))
 }

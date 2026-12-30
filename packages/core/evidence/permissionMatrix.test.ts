@@ -82,9 +82,8 @@ vi.mock('#lib/script/components/editor/index.js', () => ({
   // `language` is what resolves the adapter, and the signature preview needs one. Without it the
   // operation fails for a reason that has nothing to do with the permission under test.
   getComponentDefiniton: async () => ({
-    uid: 'uid-1', language: 'typescript', body: '', publishedBody: '', publishedSignature: ''
+    uid: 'uid-1', language: 'typescript', targets: { 'web-esmodule': { body: '', publishedBody: '', publishedSignature: '' } }
   }),
-  updateComponentDefinition: async () => {},
   deleteComponent: async () => {}
 }))
 
@@ -109,9 +108,12 @@ vi.mock('#lib/script/components/componentHeader/io.server.js', () => ({
 // which principal may call what, not about what reaches the bucket.
 vi.mock('#lib/script/components/editor/editing.server.js', () => ({
   getComponentDefinitionVersioned: async () => ({
-    definition: { uid: 'uid-1', language: 'typescript', body: '', publishedBody: '', publishedSignature: '' }, version: 'v1'
+    definition: { uid: 'uid-1', language: 'typescript', targets: { 'web-esmodule': { body: '', publishedBody: '', publishedSignature: '' } } }, version: 'v1'
   }),
   saveComponentBody: async () => ({ historyLength: 1, futureLength: 0, version: 'v2' }),
+  saveComponentBodyAddingTarget: async () => ({ historyLength: 1, futureLength: 0, version: 'v2' }),
+  addTarget: async () => ({ historyLength: 1, futureLength: 0, version: 'v2' }),
+  removeTarget: async () => ({ historyLength: 1, futureLength: 0, version: 'v2' }),
   undoComponentBody: async () => ({ uid: 'uid-1' }),
   redoComponentBody: async () => ({ uid: 'uid-1' }),
   getComponentDefinitionDepth: async () => ({ historyLength: 0, futureLength: 0 })
@@ -119,10 +121,10 @@ vi.mock('#lib/script/components/editor/editing.server.js', () => ({
 
 // The primary layer behind Q4's warning. Stubbed like every other, so a denial means the operation
 // never ran rather than that a scan of the bucket failed somewhere inside it.
-vi.mock('#lib/script/components/page/tree/dependents.server.js', () => ({
-  listPagesPinning: async () => ({ pages: [], unreadable: [] }),
+vi.mock('#lib/script/components/composition/tree/dependents.server.js', () => ({
+  listCompositionsPinning: async () => ({ compositions: [], unreadable: [] }),
   // Permits, so the matrix measures the *permission* rather than the dependants rule. What happens
-  // when a page does depend on the component is `dependents.server.test.ts`'s.
+  // when a composition does depend on the component is `dependents.server.test.ts`'s.
   requireNoPublishedDependents: async () => {}
 }))
 
@@ -145,43 +147,43 @@ vi.mock('#lib/script/components/publication/index.js', () => ({
   listComposableComponentHeaders: async () => []
 }))
 
-vi.mock('#lib/script/components/page/page.server.js', () => ({
-  listPageEntries: async () => [],
-  listPageSummaries: async () => [],
-  getPageEntry: async () => ({ name: 'home' }),
-  getPageEntryVersioned: async () => ({ page: { name: 'home', history: [], future: [] }, version: 'v1' }),
-  readStoredPageEntry: async () => ({ stored: { name: 'home', history: [], future: [] }, version: 'v1' }),
-  openPageEntry: async () => ({ page: { name: 'home', history: [], future: [] }, version: 'v1', headers: [] }),
-  isPageBuilt: async () => false,
+vi.mock('#lib/script/components/composition/composition.server.js', () => ({
+  listCompositionEntries: async () => [],
+  listCompositionSummaries: async () => [],
+  getCompositionEntry: async () => ({ name: 'home' }),
+  getCompositionEntryVersioned: async () => ({ composition: { name: 'home', history: [], future: [] }, version: 'v1' }),
+  readStoredCompositionEntry: async () => ({ stored: { name: 'home', history: [], future: [] }, version: 'v1' }),
+  openCompositionEntry: async () => ({ composition: { name: 'home', history: [], future: [] }, version: 'v1', headers: [] }),
+  isCompositionBuilt: async () => false,
   sharedHeaderReader: () => async () => null,
-  rebuiltPage: async (page: unknown) => ({ page, headers: new Map() }),
-  // Stands for a whole-page save: the outcome is handed to the authorization the service passes.
-  applyPageContents: async (_name: string, _version: string, _submitted: unknown, authorize?: (result: unknown) => void | Promise<void>) => {
+  rebuiltComposition: async (composition: unknown) => ({ composition, headers: new Map() }),
+  // Stands for a whole-composition save: the outcome is handed to the authorization the service passes.
+  applyCompositionContents: async (_name: string, _version: string, _submitted: unknown, authorize?: (result: unknown) => void | Promise<void>) => {
     await authorize?.({ ok: true, content: true, structure: false, addedReferences: [], changedNodeUids: [] })
-    return { version: 'v2', result: { ok: true }, page: { name: 'home', history: [], future: [] }, headers: new Map() }
+    return { version: 'v2', result: { ok: true }, composition: { name: 'home', history: [], future: [] }, headers: new Map() }
   },
-  savePageEntry: async () => 'v2',
-  createPageIfAbsent: async () => 'v1',
+  saveCompositionEntry: async () => 'v2',
+  createCompositionIfAbsent: async () => 'v1',
   setWebhookURLs: async () => 'v2',
   // Stands for an edit of a value: the outcome is handed to the authorization the service passes.
-  applyPageEdit: async (_name: string, _version: string, _headers: string[], _edit: unknown, authorize?: (result: unknown) => void | Promise<void>) => {
+  applyCompositionEdit: async (_name: string, _version: string, _headers: string[], _edit: unknown, authorize?: (result: unknown) => void | Promise<void>) => {
     await authorize?.({ ok: true, content: true, structure: false, addedReferences: [] })
     return { version: 'v2', result: { ok: true, node: 'n' } }
   },
-  uploadPageEntry: async () => {},
-  generateReadablePageTree: async () => {},
-  deletePageEntry: async () => {}
+  uploadCompositionEntry: async () => {},
+  generateReadableCompositionTree: async () => {},
+  deleteCompositionEntry: async () => {}
 }))
 
-vi.mock('#lib/script/components/page/preview/grant.server.js', () => ({
-  signPreviewGrant: async () => ({ grant: {}, issuedAt: 0, expiresAt: 1, publications: {}, pageURLs: {}, storageURLs: {} })
+vi.mock('#lib/script/components/composition/preview/grant.server.js', () => ({
+  signPreviewGrant: async () => ({ grant: {}, issuedAt: 0, expiresAt: 1, publications: {}, compositionURLs: {}, storageURLs: {} })
 }))
 
-vi.mock('#lib/script/components/page/tree/index.js', () => ({
+vi.mock('#lib/script/components/composition/tree/index.js', () => ({
   readsOfOneBuild: () => ({}),
-  publishedReference: async () => ({ type: 'prebuilt' }),
+  previewPublication: async () => ({ type: 'prebuilt' }),
   getStorageResourceURL: async () => '',
-  pageEntryToReadableTree: async () => ({})
+  compositionEntryToReadableTree: async () => ({})
 }))
 
 vi.mock('#lib/script/host.server.js', async (importOriginal) => {
@@ -297,15 +299,15 @@ const database = await import('#lib/script/database/user.server.js')
 const components = await import('#lib/script/components/componentHeader/user.server.js')
 const editor = await import('#lib/script/components/editor/user.server.js')
 const publication = await import('#lib/script/components/publication/user.server.js')
-const pagesService = await import('#lib/script/components/page/user.server.js')
+const compositionsService = await import('#lib/script/components/composition/user.server.js')
 const configuration = await import('#lib/script/configuration/user.server.js')
 const signing = await import('#lib/script/signing/user.server.js')
 const securityPolicy = await import('#lib/script/securityPolicy/user.server.js')
 const { importModule } = await import('#lib/script/testing/requests.js')
 const webhooks = async (): Promise<Record<string, (...parameters: unknown[]) => unknown>> =>
   await importModule('#lib/script/webhooks/user.server.js')
-const pagesAfterRFC0065 = async (): Promise<Record<string, (...parameters: unknown[]) => unknown>> =>
-  await importModule('#lib/script/components/page/user.server.js')
+const compositionsAfterRFC0065 = async (): Promise<Record<string, (...parameters: unknown[]) => unknown>> =>
+  await importModule('#lib/script/components/composition/user.server.js')
 
 const awaitingRFC0065: ReadonlySet<string> = new Set([
   'setUserWebhookURLs', 'readUserWebhookScreen', 'saveUserWebhookSettings', 'resendUserDelivery', 'deleteUserDelivery'
@@ -320,7 +322,7 @@ const objectRef = { bucket: BUCKET, name: 'photo.jpg' }
 const directoryRef = { bucket: BUCKET, name: 'folder/' }
 const collectionRef = { name: COLLECTION, schema: {} } as never
 const documentRef = { collection: collectionRef, id: 'doc-1' } as never
-const pageEntry = { name: 'home' } as never
+const compositionEntry = { name: 'home' } as never
 // `attributes` is present because saving a header checks that no two of them share a name before it
 // reaches storage. Empty rather than populated: this file answers which permission each operation
 // demands, and a header that failed that check would never reach the permission at all.
@@ -376,10 +378,14 @@ const operations: Record<string, (ctx: AuthContext) => unknown> = {
   getUserComponent: ctx => editor.getUserComponent(ctx, 'uid-1'),
   getUserComponentDefinition: ctx => editor.getUserComponentDefinition(ctx, 'uid-1'),
   getUserComponentDefinitionVersioned: ctx => editor.getUserComponentDefinitionVersioned(ctx, 'uid-1'),
-  getUserComponentSignature: ctx => editor.getUserComponentSignature(ctx, 'uid-1'),
+  getUserComponentSignature: ctx => editor.getUserComponentSignature(ctx, 'uid-1', 'web-esmodule'),
+  readUserComponentTargets: ctx => editor.readUserComponentTargets(ctx, 'coded-1'),
   openUserComponentSource: ctx => editor.openUserComponentSource(ctx, 'coded-1'),
   createUserComponent: ctx => editor.createUserComponent(ctx, 'hero'),
-  saveUserComponentBody: ctx => editor.saveUserComponentBody(ctx, 'uid-1', 'return 1', 'v1'),
+  saveUserComponentBody: ctx => editor.saveUserComponentBody(ctx, 'uid-1', 'web-esmodule', 'return 1', 'v1'),
+  saveUserComponentBodyAddingTarget: ctx => editor.saveUserComponentBodyAddingTarget(ctx, 'uid-1', 'web-esmodule', 'return 1', 'v1'),
+  addUserComponentTarget: ctx => editor.addUserComponentTarget(ctx, 'uid-1', 'web-esmodule', 'v1'),
+  removeUserComponentTarget: ctx => editor.removeUserComponentTarget(ctx, 'uid-1', 'web-esmodule', 'v1'),
   undoUserComponentBody: ctx => editor.undoUserComponentBody(ctx, 'uid-1', 'v1'),
   redoUserComponentBody: ctx => editor.redoUserComponentBody(ctx, 'uid-1', 'v1'),
   getUserComponentDefinitionDepth: ctx => editor.getUserComponentDefinitionDepth(ctx, 'uid-1'),
@@ -399,35 +405,35 @@ const operations: Record<string, (ctx: AuthContext) => unknown> = {
   undoUserComponentHeader: ctx => components.undoUserComponentHeader(ctx, 'hero', 'v1'),
   redoUserComponentHeader: ctx => components.redoUserComponentHeader(ctx, 'hero', 'v1'),
   deleteUserComponentHeader: ctx => components.deleteUserComponentHeader(ctx, 'hero'),
-  listUserPagesPinningComponent: ctx => components.listUserPagesPinningComponent(ctx, 'uid-1'),
+  listUserCompositionsPinningComponent: ctx => components.listUserCompositionsPinningComponent(ctx, 'uid-1'),
 
-  // pages
-  listUserPages: ctx => pagesService.listUserPages(ctx),
-  listUserPageSummaries: ctx => pagesService.listUserPageSummaries(ctx),
-  getUserPageEntry: ctx => pagesService.getUserPageEntry(ctx, 'home'),
-  getUserPageEntryVersioned: ctx => pagesService.getUserPageEntryVersioned(ctx, 'home'),
-  openUserPageEntry: ctx => pagesService.openUserPageEntry(ctx, 'home'),
-  issueUserPreviewGrant: ctx => pagesService.issueUserPreviewGrant(ctx, 'home', 'key'),
-  resolveUserPreviewComponentPin: ctx => pagesService.resolveUserPreviewComponentPin(ctx, 'uid-1'),
-  resolveUserPreviewLinkURL: ctx => pagesService.resolveUserPreviewLinkURL(ctx, 'home'),
-  resolveUserPreviewStorageURL: ctx => pagesService.resolveUserPreviewStorageURL(ctx, { bucket: BUCKET, name: 'photo.jpg' }),
-  createUserPage: ctx => pagesService.createUserPage(ctx, 'about', 'uid-1'),
-  editUserNode: ctx => pagesService.editUserNode(ctx, 'home', 'v1', {}),
-  saveUserPageContents: ctx => pagesService.saveUserPageContents(ctx, 'home', 'v1', {}),
-  buildUserPageContents: ctx => pagesService.buildUserPageContents(ctx, 'home', 'v1', {}),
-  addUserChildNode: ctx => pagesService.addUserChildNode(ctx, 'home', 'v1', { parent: 'root', slot: 'slot', componentUID: 'uid-1' }),
-  moveUserNode: ctx => pagesService.moveUserNode(ctx, 'home', 'v1', { node: 'n', parent: 'root', slot: 'slot' }),
-  removeUserNode: ctx => pagesService.removeUserNode(ctx, 'home', 'v1', 'n'),
-  setUserValues: ctx => pagesService.setUserValues(ctx, 'home', 'v1', 'n', {}),
-  setUserPreviewURL: ctx => pagesService.setUserPreviewURL(ctx, 'home', 'v1', 'https://example.com'),
-  setUserWebhookURLs: async ctx => await (await pagesAfterRFC0065()).setUserWebhookURLs(ctx, 'home', 'v1', []),
-  stepUserPage: ctx => pagesService.stepUserPage(ctx, 'home', 'v1', 'undo'),
-  saveUserPageContent: ctx => pagesService.saveUserPageContent(ctx, pageEntry, 'v1'),
-  saveUserPageStructure: ctx => pagesService.saveUserPageStructure(ctx, pageEntry, 'v1'),
-  revertUserPageEntry: ctx => pagesService.revertUserPageEntry(ctx, pageEntry, 'v1'),
-  generateUserReadablePageTree: ctx => pagesService.generateUserReadablePageTree(ctx, pageEntry),
-  deleteUserPage: ctx => pagesService.deleteUserPage(ctx, 'home'),
-  deleteUserPages: async ctx => { firstFailureThrown(await pagesService.deleteUserPages(ctx, ['home'])) },
+  // compositions
+  listUserCompositions: ctx => compositionsService.listUserCompositions(ctx),
+  listUserCompositionSummaries: ctx => compositionsService.listUserCompositionSummaries(ctx),
+  getUserCompositionEntry: ctx => compositionsService.getUserCompositionEntry(ctx, 'home'),
+  getUserCompositionEntryVersioned: ctx => compositionsService.getUserCompositionEntryVersioned(ctx, 'home'),
+  openUserCompositionEntry: ctx => compositionsService.openUserCompositionEntry(ctx, 'home'),
+  issueUserPreviewGrant: ctx => compositionsService.issueUserPreviewGrant(ctx, 'home', 'key'),
+  resolveUserPreviewComponentPin: ctx => compositionsService.resolveUserPreviewComponentPin(ctx, 'uid-1'),
+  resolveUserPreviewLinkURL: ctx => compositionsService.resolveUserPreviewLinkURL(ctx, 'home'),
+  resolveUserPreviewStorageURL: ctx => compositionsService.resolveUserPreviewStorageURL(ctx, { bucket: BUCKET, name: 'photo.jpg' }),
+  createUserComposition: ctx => compositionsService.createUserComposition(ctx, 'about', 'uid-1'),
+  editUserNode: ctx => compositionsService.editUserNode(ctx, 'home', 'v1', {}),
+  saveUserCompositionContents: ctx => compositionsService.saveUserCompositionContents(ctx, 'home', 'v1', {}),
+  buildUserCompositionContents: ctx => compositionsService.buildUserCompositionContents(ctx, 'home', 'v1', {}),
+  addUserChildNode: ctx => compositionsService.addUserChildNode(ctx, 'home', 'v1', { parent: 'root', slot: 'slot', componentUID: 'uid-1' }),
+  moveUserNode: ctx => compositionsService.moveUserNode(ctx, 'home', 'v1', { node: 'n', parent: 'root', slot: 'slot' }),
+  removeUserNode: ctx => compositionsService.removeUserNode(ctx, 'home', 'v1', 'n'),
+  setUserValues: ctx => compositionsService.setUserValues(ctx, 'home', 'v1', 'n', {}),
+  setUserPreviewURL: ctx => compositionsService.setUserPreviewURL(ctx, 'home', 'v1', 'https://example.com'),
+  setUserWebhookURLs: async ctx => await (await compositionsAfterRFC0065()).setUserWebhookURLs(ctx, 'home', 'v1', []),
+  stepUserComposition: ctx => compositionsService.stepUserComposition(ctx, 'home', 'v1', 'undo'),
+  saveUserCompositionContent: ctx => compositionsService.saveUserCompositionContent(ctx, compositionEntry, 'v1'),
+  saveUserCompositionStructure: ctx => compositionsService.saveUserCompositionStructure(ctx, compositionEntry, 'v1'),
+  revertUserCompositionEntry: ctx => compositionsService.revertUserCompositionEntry(ctx, compositionEntry, 'v1'),
+  generateUserReadableCompositionTree: ctx => compositionsService.generateUserReadableCompositionTree(ctx, compositionEntry),
+  deleteUserComposition: ctx => compositionsService.deleteUserComposition(ctx, 'home'),
+  deleteUserCompositions: async ctx => { firstFailureThrown(await compositionsService.deleteUserCompositions(ctx, ['home'])) },
 
   // configuration
   listUserRolesAndAccounts: ctx => configuration.listUserRolesAndAccounts(ctx),
@@ -494,7 +500,7 @@ describe('the matrix is complete over the service surface', () => {
     components,
     editor,
     publication,
-    pages: pagesService,
+    compositions: compositionsService,
     configuration,
     signing
   }
@@ -685,7 +691,7 @@ describe('a Tier-1 declared administrator', () => {
 })
 
 describe('a Tier-1 declared administrator, at RFC-0065\'s service functions', () => {
-  it('ACCESS.CHECK-3, COMPONENTS.PAGE-10: is permitted there too', async () => {
+  it('ACCESS.CHECK-3, COMPONENTS.COMPOSITION-10: is permitted there too', async () => {
     const declaredAdmin = createAuthContext('declared-admin', [{ permission: WILDCARD, resource: WILDCARD }], true)
     for (const operation of awaitingRFC0065) {
       await operations[operation](declaredAdmin)

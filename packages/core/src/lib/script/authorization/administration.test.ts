@@ -32,8 +32,8 @@ vi.mock('#lib/script/signing/keyResolution.server.js', async () => (await import
 
 const SUPER_ADMIN_ROLE_NAME = 'SuperAdmin'
 
-const editor: Role = { name: 'Editor', grants: [{ permission: 'pages:content_edit', resource: WILDCARD }] }
-const designer: Role = { name: 'Designer', grants: [{ permission: 'pages:structure_edit', resource: WILDCARD }] }
+const editor: Role = { name: 'Editor', grants: [{ permission: 'compositions:content_edit', resource: WILDCARD }] }
+const designer: Role = { name: 'Designer', grants: [{ permission: 'compositions:structure_edit', resource: WILDCARD }] }
 const superAdmin: Role = { name: SUPER_ADMIN_ROLE_NAME, grants: [{ permission: WILDCARD, resource: WILDCARD }] }
 
 const roles = (): Role[] => [superAdmin, editor]
@@ -114,7 +114,7 @@ describe('removing a role', () => {
   it('ACCESS.CHANGE-2: SuperAdmin can be deleted when nobody holds it, and deleting a role held by a stored agent is refused', () => {
     expect(unwrap(removeRole(roles(), [], SUPER_ADMIN_ROLE_NAME, none)).map(role => role.name)).toEqual(['Editor'])
 
-    const bot: Role = { name: 'Bot', grants: [{ permission: 'pages:read', resource: WILDCARD }] }
+    const bot: Role = { name: 'Bot', grants: [{ permission: 'compositions:read', resource: WILDCARD }] }
     const agent: UserRecord = { subject: 'agent:ci', email: '', roles: ['Bot'] }
     expect(removeRole([...roles(), bot], [agent], 'Bot', none)).toEqual({ ok: false, reason: 'role/in-use: held by agent:ci' })
   })

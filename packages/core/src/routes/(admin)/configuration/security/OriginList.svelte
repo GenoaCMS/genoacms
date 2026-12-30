@@ -3,7 +3,7 @@
   import { isOrigin } from '#lib/script/securityPolicy/policy.js'
 
   /**
-   * A list of allowed origins: those a component's data bridge may reach, or those a page webhook
+   * A list of allowed origins: those a component's data bridge may reach, or those a composition webhook
    * may be sent to (SIGNING.POLICY-1).
    *
    * A list rather than a text field, because an allowlist edited as free text is one where a stray

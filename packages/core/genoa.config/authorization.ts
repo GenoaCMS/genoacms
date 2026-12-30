@@ -3,7 +3,7 @@ import type { Permission } from '@genoacms/internal/authorization'
 
 const SITE_BUILDER_PERMISSIONS: Permission[] = [
   'components:read', 'components:register', 'components:modify', 'components:code',
-  'pages:read', 'pages:content_edit', 'pages:structure_edit', 'pages:publish', 'pages:delete'
+  'compositions:read', 'compositions:content_edit', 'compositions:structure_edit', 'compositions:publish', 'compositions:delete'
 ]
 
 const SITE_MEDIA_PERMISSIONS: Permission[] = ['storage:bucket:read', 'storage:bucket:write']

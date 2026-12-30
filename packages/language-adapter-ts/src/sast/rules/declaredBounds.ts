@@ -10,6 +10,7 @@ import type { ComponentShape, SecurityRuleDiagnostic } from '@genoacms/internal/
 import { PASSTHROUGH_PARAMETER } from '@genoacms/internal/languageAdapter'
 import type { Attribute } from '@genoacms/internal/attributes'
 import { violation, locate, parameterReferences } from '../nodes.js'
+import type { RuleContext } from '../nodes.js'
 
 /**
  * `SAST-07` — a value that decides how much work happens must say how much it can be.
@@ -163,7 +164,7 @@ const passthroughReads = (sourceFile: SourceFile): Identifier[] =>
 
 const requireDeclaredBounds = (
   sourceFile: SourceFile,
-  shape: ComponentShape
+  { shape }: RuleContext
 ): SecurityRuleDiagnostic[] => {
   const numeric = numericParameters(shape)
   const found: SecurityRuleDiagnostic[] = []

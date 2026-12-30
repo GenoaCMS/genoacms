@@ -111,7 +111,7 @@
   <section class="mb-8">
     <h2 class="text-xl mb-3">Agents</h2>
     {#if data.agents.length === 0}
-      <p class="text-sm opacity-70">No agents. An agent controls components and pages through MCP, with a token.</p>
+      <p class="text-sm opacity-70">No agents. An agent controls components and compositions through MCP, with a token.</p>
     {:else}
       <GridLargeItems>
         {#each data.agents as agent (agent.subject)}

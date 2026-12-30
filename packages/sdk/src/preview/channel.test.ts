@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { JSDOM } from 'jsdom'
-import { UnreachableError, pageTreePath, type Source } from '../verify/client.js'
+import { UnreachableError, compositionTreePath, type Source } from '../verify/client.js'
 import { hoistGenoa } from '../index.js'
 import * as keys from '../../test/keyManifests.js'
 import {
@@ -8,7 +8,7 @@ import {
   delegatedDraft, signedGrant, GRANT_TTL_MS, bucket
 } from '../../test/drafts.js'
 
-/** SDK.PREVIEW-2, SDK.PREVIEW-3, SDK.PREVIEW-4, SDK.PREVIEW-5: the window channel a page editor posts delegated drafts to, with real signatures. */
+/** SDK.PREVIEW-2, SDK.PREVIEW-3, SDK.PREVIEW-4, SDK.PREVIEW-5: the window channel a composition editor posts delegated drafts to, with real signatures. */
 
 const signedDraft = (tree: unknown, over: Record<string, unknown> = {}) => delegatedDraft(tree, over)
 
@@ -38,7 +38,7 @@ const messageEvent = (data: unknown, origin: unknown, source: unknown): Event =>
   Object.assign(new Event('message'), { data, origin, source })
 
 const draftMessage = (id: unknown, draft: unknown, grant: unknown = liveGrant()) => ({ protocol: PROTOCOL, kind: 'draft', id, draft, grant })
-const ready = (page: string) => ({ protocol: PROTOCOL, kind: 'ready', page })
+const ready = (composition: string) => ({ protocol: PROTOCOL, kind: 'ready', composition })
 const accepted = (id: string) => ({ protocol: PROTOCOL, kind: 'accepted', id })
 const refused = (id: string, reason: unknown) => ({ protocol: PROTOCOL, kind: 'refused', id, reason })
 
@@ -51,12 +51,13 @@ const settle = async (): Promise<void> => await new Promise(resolve => setTimeou
 interface Hoisting {
   storage?: Source
   components?: Record<string, unknown>
+  runtimes?: Record<string, unknown>
   documents?: Record<string, (id: string) => Promise<unknown>>
 }
 
 const hoisted = async (
-  { storage = keys.recordingSource(bucket()).source, components = COMPONENTS, documents }: Hoisting = {}
-) => await hoistGenoa({ rootPublicKey: root.publicKey, storage, components, documents } as never) as any
+  { storage = keys.recordingSource(bucket()).source, components = COMPONENTS, documents, runtimes }: Hoisting = {}
+) => await hoistGenoa({ rootPublicKey: root.publicKey, storage, components, documents, runtimes } as never) as any
 
 /** A hoisted SDK in a framed window, and the editor's side of it. */
 const editing = async (hoisting: Hoisting = {}) => {
@@ -219,7 +220,7 @@ describe('opening the preview channel', () => {
     expect(framed.postMessage).not.toHaveBeenCalled()
   }, SIGNING_MS)
 
-  it('SDK.PREVIEW-2: ready is sent for every page shown, to the origin', async () => {
+  it('SDK.PREVIEW-2: ready is sent for every composition shown, to the origin', async () => {
     const { framed, posted, follow, open } = await editing()
     follow('home')
     follow('home')
@@ -335,7 +336,7 @@ describe('opening the preview channel', () => {
 })
 
 describe('showing a draft', () => {
-  it('SDK.PREVIEW-3, SDK.J-2a: an accepted draft reaches every listener of its page', async () => {
+  it('SDK.PREVIEW-3, SDK.J-2a: an accepted draft reaches every listener of its composition', async () => {
     const { posted, submit, follow, open } = await editing()
     const first = follow('home')
     const second = follow('home')
@@ -369,6 +370,32 @@ describe('showing a draft', () => {
     expect(show.mock.calls[0][0].root.values.authors[0]).toBe(ada)
   }, SIGNING_MS)
 
+  it('SDK.PREVIEW-3, SDK.RESOLVE-5: a draft gets the builds of the hoisted runtimes', async () => {
+    const pixels = {
+      ...HERO,
+      uid: 'pixels',
+      name: 'Pixels',
+      type: 'dynamic',
+      attributes: { related: { uid: 'related', name: 'related', schema: { title: 'Related' } } },
+      attributeOrder: ['related'],
+      executables: [{
+        platform: 'wasm', executableCode: 'AGFzbQEAAAA=', encoding: 'base64', platformBound: false, compiledAt: 1,
+        ceilings: { maxFuel: 1, maxDepth: 1, maxAllocation: 1 }
+      }]
+    }
+    const storage = keys.recordingSource({ ...bucket(), [pathOf(pixels)]: signed('genoacms.componentPublication.v1', pixels) }).source
+    const { submit, follow, open } = await editing({ storage, runtimes: { wasm: () => null } })
+    const show = follow('home')
+    open()
+
+    const tree = { component: 'Pixels', type: 'dynamic', uid: pixels.uid, publicationId: pixels.publicationId, data: { Related: [{ collection: 'authors', id: 'a1' }] } }
+    expect(await submit('one', signedDraft(tree))).toEqual(accepted('one'))
+
+    const { executable, values } = show.mock.calls[0][0].root
+    expect(executable.platform).toBe('wasm')
+    expect(values).toEqual([[{ collection: 'authors', id: 'a1' }]])
+  }, SIGNING_MS)
+
   it('SDK.PREVIEW-3: a draft is kept nowhere', async () => {
     const served = bucket()
     const { genoa, submit, follow, open } = await editing({ storage: keys.recordingSource(served).source })
@@ -377,13 +404,13 @@ describe('showing a draft', () => {
     open()
     expect(await submit('one', home('Drafted'))).toEqual(accepted('one'))
 
-    expect(await genoa.page('home')).toMatchObject({ ok: false, name: 'home', kind: 'absent' })
-    served[pageTreePath('home')] = signed(TREE_DOCUMENT, heroTree('Published'))
-    expect(await genoa.page('home')).toEqual(shown('Published'))
+    expect(await genoa.composition('home')).toMatchObject({ ok: false, name: 'home', kind: 'absent' })
+    served[compositionTreePath('home')] = signed(TREE_DOCUMENT, heroTree('Published'))
+    expect(await genoa.composition('home')).toEqual(shown('Published'))
     expect(touched).toEqual([])
   }, SIGNING_MS)
 
-  it('SDK.PREVIEW-3, SDK.J-2b: a draft of a page not shown is refused', async () => {
+  it('SDK.PREVIEW-3, SDK.J-2b: a draft of a composition not shown is refused', async () => {
     const { source, reads } = keys.recordingSource(bucket())
     const { posted, submit, follow, open } = await editing({ storage: source })
     const other = follow('about')
@@ -391,7 +418,7 @@ describe('showing a draft', () => {
 
     const answer = await submit('one', home('Drafted'))
 
-    expect(answer).toEqual(refused('one', "preview-page-not-shown: 'home'"))
+    expect(answer).toEqual(refused('one', "preview-composition-not-shown: 'home'"))
     expect(posted).toHaveBeenLastCalledWith(answer, ORIGIN)
     expect(reads).not.toContain(pathOf(HERO))
     expect(other).not.toHaveBeenCalled()
@@ -454,7 +481,7 @@ describe('showing a draft', () => {
     expect(show.mock.calls).toEqual([[shown('Newer')]])
   }, SIGNING_MS)
 
-  it('SDK.PREVIEW-3: a page unshown during resolution is refused', async () => {
+  it('SDK.PREVIEW-3: a composition unshown during resolution is refused', async () => {
     const gated = gatedAt(pathOf(HERO))
     const { send, answerTo, follow, open } = await editing({ storage: gated.storage })
     const show = follow('home')
@@ -465,7 +492,7 @@ describe('showing a draft', () => {
     show.unfollow()
     gated.release()
 
-    expect(await answerTo('slow')).toEqual(refused('slow', "preview-page-not-shown: 'home'"))
+    expect(await answerTo('slow')).toEqual(refused('slow', "preview-composition-not-shown: 'home'"))
     expect(show).not.toHaveBeenCalled()
   }, SIGNING_MS)
 
@@ -490,10 +517,10 @@ describe('showing a draft', () => {
     const cases: Array<[string, unknown, string]> = [
       [
         'tree', signed(TREE_DOCUMENT, heroTree('Drafted')),
-        'envelope-wrong-type: expected genoacms.pageDraft.v1, found genoacms.pageTree.v1'
+        'envelope-wrong-type: expected genoacms.compositionDraft.v1, found genoacms.compositionTree.v1'
       ],
       ['altered', { ...genuine, payload: { ...genuine.payload as object, signedAt: LATER } }, 'envelope-signature-invalid'],
-      ['unflagged', home('Drafted', { draft: false }), 'page-draft-malformed: draft'],
+      ['unflagged', home('Drafted', { draft: false }), 'composition-draft-malformed: draft'],
       ['unsigned', (genuine as { payload: unknown }).payload, 'not-an-envelope'],
       ['missing', undefined, 'not-an-envelope']
     ]
@@ -631,7 +658,7 @@ describe('caching across live drafts', () => {
     expect(requested).toEqual(['a1'])
   }, SIGNING_MS)
 
-  it('SDK.PREVIEW-3: a draft refused for its grant leaves the shown page unchanged', async () => {
+  it('SDK.PREVIEW-3: a draft refused for its grant leaves the shown composition unchanged', async () => {
     const { submit, follow, open } = await editing()
     const show = follow('home')
     open()
@@ -686,8 +713,8 @@ describe('selecting a node in the preview', () => {
     return { dom: view, genoa, framed, send, overlays, framing, observers, selected }
   }
 
-  const select = (page: string, nodeUid: string) => ({ protocol: PROTOCOL, kind: 'select', page, nodeUid })
-  const highlight = (page: string, nodeUid: string | null) => ({ protocol: PROTOCOL, kind: 'highlight', page, nodeUid })
+  const select = (composition: string, nodeUid: string) => ({ protocol: PROTOCOL, kind: 'select', composition, nodeUid })
+  const highlight = (composition: string, nodeUid: string | null) => ({ protocol: PROTOCOL, kind: 'highlight', composition, nodeUid })
 
   it('SDK.PREVIEW-5: capture-phase click posts select before component handler', async () => {
     const { dom, genoa, framed, send, selected } = await inspecting('<div data-genoa-node="hero-1"><button id="inside">Buy</button></div><button id="outside">Other</button>')
@@ -803,8 +830,8 @@ describe('selecting a node in the preview', () => {
   }, SIGNING_MS)
 })
 
-describe('observing the selection of the page editor', () => {
-  const highlight = (page: string, nodeUid: string | null) => ({ protocol: PROTOCOL, kind: 'highlight', page, nodeUid })
+describe('observing the selection of the composition editor', () => {
+  const highlight = (composition: string, nodeUid: string | null) => ({ protocol: PROTOCOL, kind: 'highlight', composition, nodeUid })
   const observed = (listener: ReturnType<typeof vi.fn>): unknown[] => listener.mock.calls.map(([nodeUid]) => nodeUid)
 
   it('SDK.PREVIEW-6, SDK.PREVIEW-2, SDK.J-2d: highlight messages update selectedNode and onselection before and after drafts', async () => {

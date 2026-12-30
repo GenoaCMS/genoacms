@@ -3,9 +3,9 @@ title: AI agents
 ---
 
 An **agent** is an account for something that is not a person: an AI client such as Claude Code that
-edits your components and pages through the [Model Context Protocol](https://modelcontextprotocol.io)
+edits your components and compositions through the [Model Context Protocol](https://modelcontextprotocol.io)
 (MCP). It does the clicking work of the editor: registering a component, describing its attributes,
-writing its code, composing a page node by node.
+writing its code, composing a composition node by node.
 
 An agent is an account of its own, with roles like anyone's:
 
@@ -38,16 +38,16 @@ authentication: {
 },
 authorization: {
   roles: {
-    'Page builder': [
+    'Composition builder': [
       { permission: 'components:read', resource: '*' },
       { permission: 'components:modify', resource: '*' },
-      { permission: 'pages:read', resource: '*' },
-      { permission: 'pages:structure_edit', resource: '*' },
-      { permission: 'pages:content_edit', resource: '*' }
+      { permission: 'compositions:read', resource: '*' },
+      { permission: 'compositions:structure_edit', resource: '*' },
+      { permission: 'compositions:content_edit', resource: '*' }
     ]
   },
   assignments: {
-    'agent:site-builder': ['Page builder']
+    'agent:site-builder': ['Composition builder']
   }
 }
 ```
@@ -90,8 +90,8 @@ ceiling is **refused, never trimmed**:
 An agent with no roles can do nothing. Role changes take effect within `grantCacheSeconds`, as for
 people (see [roles and permissions](/guide/authorization)).
 
-**Publishing needs no rule of its own.** An agent publishes a component, or builds a page, exactly
-when its grants include `components:code` or `pages:publish`. Give an agent neither and it can only
+**Publishing needs no rule of its own.** An agent publishes a component, or builds a composition, exactly
+when its grants include `components:code` or `compositions:publish`. Give an agent neither and it can only
 prepare work for a person to publish. The [tool reference](/reference/mcp) lists the permissions each
 tool needs.
 
@@ -196,8 +196,8 @@ conflict/modified-since: <object> has changed since version <version>; read it a
 ```
 
 The agent reads the object again and redoes its change on what it finds. The screens carry a version
-too, so a person and an agent editing one page cannot overwrite each other silently.
+too, so a person and an agent editing one composition cannot overwrite each other silently.
 
 Each change an agent makes is one step in the object's history, so a person can undo it on the
-screens. Changing a page's preview URL or webhook URLs is the exception, as it is on screen. GenoaCMS does not yet
+screens. Changing a composition's preview URL or webhook URLs is the exception, as it is on screen. GenoaCMS does not yet
 record on the server which principal saved a draft; what an agent publishes names it as publisher.

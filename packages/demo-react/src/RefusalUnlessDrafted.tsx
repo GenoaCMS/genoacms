@@ -10,7 +10,7 @@ const useDraftShown = (name: string): boolean => {
   return drafted
 }
 
-/** What the published page was refused with, for as long as no draft is shown in its place. */
+/** What the published composition was refused with, for as long as no draft is shown in its place. */
 const RefusalUnlessDrafted = ({ name, refusal }: { name: string, refusal: Refusal }): ReactNode =>
   useDraftShown(name) ? null : <RefusalBox {...refusal} />
 

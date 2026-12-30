@@ -159,3 +159,26 @@ describe('the module', () => {
     expect(HELPERS).toBe(source)
   })
 })
+
+describe('a platform', () => {
+  const HEADING = [string('heading')]
+
+  it('CONTRACT.LANGUAGE-2: a build for web-esmodule is bound to it', async () => {
+    const built = async (body: string): Promise<{ platformBound?: boolean }> =>
+      await createLanguageAdapter().compileBundle(compilationOf(body, HEADING)) as { platformBound?: boolean }
+
+    expect((await built('<p>{{ heading }}</p>')).platformBound).toBe(true)
+    expect((await built('<script></script>')).platformBound).toBe(true)
+  })
+
+  it('CONTRACT.LANGUAGE-1: the signature and the analysis are for a platform', async () => {
+    const { shape, platform } = compilationOf('<script></script>', HEADING)
+    const adapter = createLanguageAdapter()
+
+    const signature = await adapter.emitSignature({ shape, platform } as never)
+    const analysis = await adapter.analyze({ body: '<script></script>', shape, platform, fetchOrigins: [] } as never)
+
+    expect(signature).toEqual({ text: '{% doc %}\n  @param {string} heading\n  @param {object} passthrough\n{% enddoc %}', diagnostics: [] })
+    expect(analysis.diagnostics).toEqual([expect.objectContaining({ rule: 'unsupported-element', severity: 'fatal', line: 1, column: 1 })])
+  })
+})

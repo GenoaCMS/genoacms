@@ -21,13 +21,13 @@ import { isConflict } from '#lib/script/components/conflict.js'
  * The permission failure is deliberately *not* caught here: an unauthorized read is not a missing
  * component, and answering 404 for it would be a different lie.
  */
-export const load = async ({ params, locals }) => {
+export const load = async ({ params, locals, url }) => {
   const ctx = requireAuthContext(locals)
   const componentId = params.componentId
   if (typeof componentId !== 'string' || componentId.length === 0) return error(404)
 
   try {
-    return await openUserComponentSource(ctx, componentId)
+    return await openUserComponentSource(ctx, componentId, url.searchParams.get('target'))
   } catch (cause) {
     if (cause instanceof NoSuchComponentError) error(404, cause.message)
     throw cause

@@ -7,8 +7,9 @@ import { memory, memoryProviders } from '#lib/script/testing/memoryStorage.js'
 import { memoryDatabase } from '#lib/script/testing/memoryDatabase.js'
 import { testKeyResolution } from '#lib/script/testing/signingKeys.js'
 import { setLoggingAdapter, clearLoggingAdapter, clearDeclarations } from '#lib/script/testing/host.js'
-import { attribute, header, node, pageEntry } from '#lib/script/testing/components.js'
-import { storeComponent, storePublishedComponent, storePage, headerPath, definitionPath, entryPath } from '#lib/script/testing/componentStorage.js'
+import { attribute, header, node, compositionEntry } from '#lib/script/testing/components.js'
+import { storeComponent, storePublishedComponent, storeComposition, headerPath, definitionPath, entryPath } from '#lib/script/testing/componentStorage.js'
+import { createTestLanguage, storeTargets, targetOf, type TestLanguage } from '#lib/script/testing/testLanguage.js'
 import { handle, useTool, callTool } from '#lib/script/testing/mcp.js'
 import { importModule, principal, type Parsed } from '#lib/script/testing/requests.js'
 import { collections } from '../../../../genoa.config/collections'
@@ -16,11 +17,22 @@ import { collections } from '../../../../genoa.config/collections'
 vi.setConfig({ testTimeout: 60_000 })
 
 const lock = vi.hoisted(() => ({ locked: false }))
+const testLanguage = vi.hoisted(() => ({ current: undefined as unknown }))
+vi.mock('$app/server', () => ({
+  command: (_validation: unknown, run: object) => Object.assign(run, { __: { type: 'command' } }),
+  form: (_validation: unknown, run: object) => Object.assign(run, { __: { type: 'form' } }),
+  query: (_validation: unknown, run: object) => Object.assign(run, { __: { type: 'query' } }),
+  getRequestEvent: () => ({ locals: { auth: person } })
+}))
 
 vi.mock('#lib/script/host.server.js', async (importOriginal) => {
   const { withDeclarations } = await import('#lib/script/testing/host.js')
+  const { switchedHost } = await import('#lib/script/testing/languages.js')
+  const { withTestLanguage } = await import('#lib/script/testing/testLanguage.js')
   const { host } = await importOriginal<typeof import('#lib/script/host.server.js')>()
-  return { host: withDeclarations(host) }
+  const declared = withDeclarations(host)
+  const tested = withTestLanguage(declared, () => (testLanguage.current as TestLanguage).adapter)
+  return { host: switchedHost(() => testLanguage.current !== undefined ? tested : declared) }
 })
 vi.mock('#lib/script/storage/providers.server.js', async () => (await import('#lib/script/testing/memoryStorage.js')).memoryProviders)
 vi.mock('#lib/script/database/providers.server.js', async (importOriginal) => ({
@@ -64,7 +76,7 @@ const testCollection = collections.find(collection => collection.name === 'test'
 
 const headerVersion = (uid: string): string => memory.versionOf(headerPath(uid)) as string
 const sourceVersion = (uid: string): string => memory.versionOf(definitionPath(uid)) as string
-const pageVersion = (name: string): string => memory.versionOf(entryPath(name)) as string
+const compositionVersion = (name: string): string => memory.versionOf(entryPath(name)) as string
 
 let records: LogRecord[] = []
 
@@ -91,7 +103,7 @@ async function expectSucceeded (act: () => Promise<unknown>, action: string, tar
 }
 
 const service = async (path: string): Promise<Parsed> => await importModule(path)
-const pagesService = async () => await service('#lib/script/components/page/user.server.js')
+const compositionsService = async () => await service('#lib/script/components/composition/user.server.js')
 const storageService = async () => await service('#lib/script/storage/user.server.js')
 const databaseService = async () => await service('#lib/script/database/user.server.js')
 const configurationService = async () => await service('#lib/script/configuration/user.server.js')
@@ -108,19 +120,20 @@ const failWhen = (method: 'deleteObject', fails: (name: string) => boolean, mess
   })
 }
 
-const storeSimplePage = (name: string): void => { storePage(pageEntry(name, 'root', [node('root', card)])) }
+const storeSimpleComposition = (name: string): void => { storeComposition(compositionEntry(name, 'root', [node('root', card)])) }
 
 beforeEach(() => {
   memory.clear()
   memoryDatabase.clear()
   clearDeclarations()
   lock.locked = false
+  testLanguage.current = undefined
   records = []
   setLoggingAdapter({ write: async (record) => { records.push(record) } })
   storePublishedComponent(card)
   storePublishedComponent(section)
   storeComponent(source, 'return heading')
-  storePage(pageEntry('home', 'root', [node('root', section, { [CHILDREN]: ['c1'] }), node('c1', card, { [HEADING]: 'hello' })]))
+  storeComposition(compositionEntry('home', 'root', [node('root', section, { [CHILDREN]: ['c1'] }), node('c1', card, { [HEADING]: 'hello' })]))
 })
 
 afterEach(() => {
@@ -132,7 +145,7 @@ describe('changes', () => {
   it('ACTIVITY.RECORD-1, ACTIVITY.RECORD-2: every change operation records succeeded with its documented action and target', async () => {
     const components = await headerService()
     const editor = await editorService()
-    const pages = await pagesService()
+    const compositions = await compositionsService()
     const storage = await storageService()
     const database = await databaseService()
     const configuration = await configurationService()
@@ -145,24 +158,24 @@ describe('changes', () => {
     await expectSucceeded(async () => await useTool(agent, 'update_component', { uid: card.uid, version: read.version, name: 'Card 2', attributes: read.attributes }), 'component.header.save', { component: card.uid })
     await expectSucceeded(async () => await components.undoUserComponentHeader(person, card.uid, headerVersion(card.uid)), 'component.undo', { component: card.uid, part: 'header' })
     await expectSucceeded(async () => await components.redoUserComponentHeader(person, card.uid, headerVersion(card.uid)), 'component.redo', { component: card.uid, part: 'header' })
-    await expectSucceeded(async () => await useTool(agent, 'save_component_source', { uid: source.uid, version: sourceVersion(source.uid), body: 'return heading + "!"' }), 'component.source.save', { component: source.uid })
+    await expectSucceeded(async () => await useTool(agent, 'save_component_source', { uid: source.uid, version: sourceVersion(source.uid), target: 'web-esmodule', body: 'return heading + "!"' }), 'component.source.save', { component: source.uid })
     await expectSucceeded(async () => await editor.undoUserComponentBody(person, source.uid, sourceVersion(source.uid)), 'component.undo', { component: source.uid, part: 'source' })
     await expectSucceeded(async () => await editor.redoUserComponentBody(person, source.uid, sourceVersion(source.uid)), 'component.redo', { component: source.uid, part: 'source' })
     await expectSucceeded(async () => await useTool(agent, 'publish_component', { uid: source.uid, note: 'by an agent' }), 'component.publish', { component: source.uid })
     await expectSucceeded(async () => await useTool(agent, 'delete_component', { uid: hero.target.component }), 'component.delete', { component: hero.target.component })
 
-    await expectSucceeded(async () => await useTool(agent, 'create_page', { name: 'about', component: card.uid }), 'page.create', { page: 'about' })
-    const added = await expectSucceeded(async () => await useTool(agent, 'add_node', { page: 'home', version: pageVersion('home'), parent: 'root', slot: CHILDREN, component: card.uid }), 'page.edit', { page: 'home', node: expect.any(String) })
+    await expectSucceeded(async () => await useTool(agent, 'create_composition', { name: 'about', component: card.uid }), 'composition.create', { composition: 'about' })
+    const added = await expectSucceeded(async () => await useTool(agent, 'add_node', { composition: 'home', version: compositionVersion('home'), parent: 'root', slot: CHILDREN, component: card.uid }), 'composition.edit', { composition: 'home', node: expect.any(String) })
     const addedNode = added.target.node as string
-    await expectSucceeded(async () => await useTool(agent, 'set_values', { page: 'home', version: pageVersion('home'), node: 'c1', values: { [HEADING]: 'changed' } }), 'page.edit', { page: 'home', node: 'c1' })
-    await expectSucceeded(async () => await useTool(agent, 'move_node', { page: 'home', version: pageVersion('home'), node: addedNode, parent: 'root', slot: CHILDREN, position: 0 }), 'page.edit', { page: 'home', node: addedNode })
-    await expectSucceeded(async () => await pages.editUserNode(person, 'home', pageVersion('home'), { uid: 'c1', data: { [HEADING]: { value: 'edited' } } }), 'page.edit', { page: 'home', node: 'c1' })
-    await expectSucceeded(async () => await useTool(agent, 'remove_node', { page: 'home', version: pageVersion('home'), node: addedNode }), 'page.edit', { page: 'home', node: addedNode })
-    await expectSucceeded(async () => await useTool(agent, 'set_preview_url', { page: 'home', version: pageVersion('home'), url: 'https://example.com/home' }), 'page.preview-url', { page: 'home' })
-    await expectSucceeded(async () => await pages.stepUserPage(person, 'home', pageVersion('home'), 'undo'), 'page.undo', { page: 'home' })
-    await expectSucceeded(async () => await pages.stepUserPage(person, 'home', pageVersion('home'), 'redo'), 'page.redo', { page: 'home' })
-    await expectSucceeded(async () => await useTool(agent, 'build_page', { page: 'home' }), 'page.build', { page: 'home' })
-    await expectSucceeded(async () => await useTool(agent, 'delete_page', { page: 'about' }), 'page.delete', { pages: ['about'] })
+    await expectSucceeded(async () => await useTool(agent, 'set_values', { composition: 'home', version: compositionVersion('home'), node: 'c1', values: { [HEADING]: 'changed' } }), 'composition.edit', { composition: 'home', node: 'c1' })
+    await expectSucceeded(async () => await useTool(agent, 'move_node', { composition: 'home', version: compositionVersion('home'), node: addedNode, parent: 'root', slot: CHILDREN, position: 0 }), 'composition.edit', { composition: 'home', node: addedNode })
+    await expectSucceeded(async () => await compositions.editUserNode(person, 'home', compositionVersion('home'), { uid: 'c1', data: { [HEADING]: { value: 'edited' } } }), 'composition.edit', { composition: 'home', node: 'c1' })
+    await expectSucceeded(async () => await useTool(agent, 'remove_node', { composition: 'home', version: compositionVersion('home'), node: addedNode }), 'composition.edit', { composition: 'home', node: addedNode })
+    await expectSucceeded(async () => await useTool(agent, 'set_preview_url', { composition: 'home', version: compositionVersion('home'), url: 'https://example.com/home' }), 'composition.preview-url', { composition: 'home' })
+    await expectSucceeded(async () => await compositions.stepUserComposition(person, 'home', compositionVersion('home'), 'undo'), 'composition.undo', { composition: 'home' })
+    await expectSucceeded(async () => await compositions.stepUserComposition(person, 'home', compositionVersion('home'), 'redo'), 'composition.redo', { composition: 'home' })
+    await expectSucceeded(async () => await useTool(agent, 'build_composition', { composition: 'home' }), 'composition.build', { composition: 'home' })
+    await expectSucceeded(async () => await useTool(agent, 'delete_composition', { composition: 'about' }), 'composition.delete', { compositions: ['about'] })
 
     const created = await expectSucceeded(async () => await database.createUserDocument(person, testCollection, { name: 'a', isA: true }), 'document.create', { collection: 'test', document: expect.any(String) })
     expect(created.actor).toEqual({ kind: 'person', subject: 'u1', email: EMAIL, address: ADDRESS })
@@ -181,7 +194,7 @@ describe('changes', () => {
     const { writeRolesManifest, writeUsersManifest } = await service('#lib/script/authorization/manifests.server.js')
     await writeRolesManifest([])
     await writeUsersManifest([])
-    const role = { name: 'Editor', grants: [{ permission: 'pages:read', resource: '*' }] }
+    const role = { name: 'Editor', grants: [{ permission: 'compositions:read', resource: '*' }] }
     await expectSucceeded(async () => await configuration.createUserRole(person, role), 'role.create', { role: 'Editor' })
     await expectSucceeded(async () => await configuration.updateUserRole(person, { ...role, grants: [] }), 'role.update', { role: 'Editor' })
     const account = { subject: 'array:s-1', email: 's-1@example.com', roles: [] }
@@ -198,16 +211,16 @@ describe('changes', () => {
   })
 
   it('ACTIVITY.RECORD-2: a failed change records failed with its error code and rethrows', async () => {
-    const pages = await pagesService()
+    const compositions = await compositionsService()
     const configuration = await configurationService()
     const database = await databaseService()
 
-    const stale = pageVersion('home')
-    await pages.setUserValues(person, 'home', stale, 'c1', { [HEADING]: 'first' })
+    const stale = compositionVersion('home')
+    await compositions.setUserValues(person, 'home', stale, 'c1', { [HEADING]: 'first' })
     let conflict: unknown
-    const conflicted = await entriesOf(async () => { await pages.setUserValues(person, 'home', stale, 'c1', { [HEADING]: 'second' }).catch((error: unknown) => { conflict = error }) })
+    const conflicted = await entriesOf(async () => { await compositions.setUserValues(person, 'home', stale, 'c1', { [HEADING]: 'second' }).catch((error: unknown) => { conflict = error }) })
     expect((conflict as Error).message).toMatch(/^conflict\/modified-since: /)
-    expect(conflicted).toMatchObject([{ action: 'page.edit', target: { page: 'home', node: 'c1' }, outcome: 'failed', error: 'conflict/modified-since' }])
+    expect(conflicted).toMatchObject([{ action: 'composition.edit', target: { composition: 'home', node: 'c1' }, outcome: 'failed', error: 'conflict/modified-since' }])
 
     lock.locked = true
     let refused: Parsed
@@ -222,10 +235,10 @@ describe('changes', () => {
   })
 
   it('ACTIVITY.RECORD-2, ACTIVITY.RECORD-4: a denied change records permission.denied once at the boundary, never as a failed change', async () => {
-    const reader = withRequestIdentity(principal(['pages:read', 'components:read'], 'agent:reader'), { address: '198.51.100.1' })
+    const reader = withRequestIdentity(principal(['compositions:read', 'components:read'], 'agent:reader'), { address: '198.51.100.1' })
 
     const entries = await entriesOf(async () => {
-      const response = await handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'create_page', arguments: { name: 'about', component: card.uid } } }, reader, undefined, await recordDenial())
+      const response = await handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'create_composition', arguments: { name: 'about', component: card.uid } } }, reader, undefined, await recordDenial())
       expect(response?.result.isError).toBe(true)
     })
 
@@ -233,10 +246,10 @@ describe('changes', () => {
       at: expect.any(Number),
       actor: { kind: 'agent', subject: 'agent:reader', address: '198.51.100.1' },
       action: 'permission.denied',
-      target: { permission: 'pages:structure_edit' },
+      target: { permission: 'compositions:structure_edit' },
       outcome: 'denied'
     }])
-    expect(await callTool(reader, 'create_page', { name: 'about', component: card.uid })).toMatchObject({ isError: true })
+    expect(await callTool(reader, 'create_composition', { name: 'about', component: card.uid })).toMatchObject({ isError: true })
   })
 })
 
@@ -252,7 +265,7 @@ describe('changes the audit found untested', () => {
   it('ACTIVITY.RECORD-1: a failed create records the target of a failure', async () => {
     const components = await headerService()
     const editor = await editorService()
-    const pages = await pagesService()
+    const compositions = await compositionsService()
     const database = await databaseService()
     const failedOf = async (act: () => Promise<unknown>): Promise<Array<Pick<Entry, 'action' | 'target' | 'outcome'>>> =>
       (await entriesOf(async () => await act().catch(() => undefined))).map(({ action, target, outcome }) => ({ action, target, outcome }))
@@ -264,19 +277,19 @@ describe('changes the audit found untested', () => {
     vi.spyOn(memoryProviders, 'uploadObject').mockRejectedValueOnce(new Error('storage/unavailable: down'))
     expect(await failedOf(async () => await editor.createUserComponent(person, 'Script')))
       .toEqual([{ action: 'component.register', target: { name: 'Script' }, outcome: 'failed' }])
-    expect(await failedOf(async () => await pages.addUserChildNode(person, 'home', pageVersion('home'), { parent: 'root', slot: CHILDREN, componentUID: '5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d' })))
-      .toEqual([{ action: 'page.edit', target: { page: 'home', node: 'root' }, outcome: 'failed' }])
+    expect(await failedOf(async () => await compositions.addUserChildNode(person, 'home', compositionVersion('home'), { parent: 'root', slot: CHILDREN, componentUID: '5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d' })))
+      .toEqual([{ action: 'composition.edit', target: { composition: 'home', node: 'root' }, outcome: 'failed' }])
   })
 
   it('ACTIVITY.RECORD-1: a read writes no entry', async () => {
     const components = await headerService()
-    const pages = await pagesService()
+    const compositions = await compositionsService()
     const { listUserComposableComponents } = await service('#lib/script/components/publication/user.server.js')
 
     const entries = await entriesOf(async () => {
       await components.getUserComponentHeader(person, { uid: card.uid })
       await listUserComposableComponents(person)
-      await pages.openUserPageEntry(person, 'home')
+      await compositions.openUserCompositionEntry(person, 'home')
     })
 
     expect(entries).toEqual([])
@@ -285,12 +298,12 @@ describe('changes the audit found untested', () => {
 
 describe('selections', () => {
   it('ACTIVITY.RECORD-2: a selection done whole writes one succeeded entry', async () => {
-    for (const name of ['a', 'b', 'c']) storeSimplePage(name)
-    const pages = await pagesService()
+    for (const name of ['a', 'b', 'c']) storeSimpleComposition(name)
+    const compositions = await compositionsService()
 
-    const entries = await entriesOf(async () => await pages.deleteUserPages(person, ['a', 'b', 'c']))
+    const entries = await entriesOf(async () => await compositions.deleteUserCompositions(person, ['a', 'b', 'c']))
 
-    expect(entries).toMatchObject([{ action: 'page.delete', outcome: 'succeeded', target: { pages: ['a', 'b', 'c'] } }])
+    expect(entries).toMatchObject([{ action: 'composition.delete', outcome: 'succeeded', target: { compositions: ['a', 'b', 'c'] } }])
   })
 
   it('ACTIVITY.RECORD-2: a partly failed selection writes one succeeded and one failed entry', async () => {
@@ -375,15 +388,15 @@ describe('selections', () => {
   })
 
   it('ACTIVITY.RECORD-2: a selection that stops at a failure lists no item it never attempted', async () => {
-    for (const name of ['a', 'b', 'c']) storeSimplePage(name)
+    for (const name of ['a', 'b', 'c']) storeSimpleComposition(name)
     failWhen('deleteObject', name => name === entryPath('b'), name => `storage/unavailable: ${name}`)
-    const pages = await pagesService()
+    const compositions = await compositionsService()
 
-    const entries = await entriesOf(async () => await pages.deleteUserPages(person, ['a', 'b', 'c']))
+    const entries = await entriesOf(async () => await compositions.deleteUserCompositions(person, ['a', 'b', 'c']))
 
     expect(entries).toMatchObject([
-      { action: 'page.delete', outcome: 'succeeded', target: { pages: ['a'] } },
-      { action: 'page.delete', outcome: 'failed', target: { pages: ['b'] }, error: 'storage/unavailable' }
+      { action: 'composition.delete', outcome: 'succeeded', target: { compositions: ['a'] } },
+      { action: 'composition.delete', outcome: 'failed', target: { compositions: ['b'] }, error: 'storage/unavailable' }
     ])
   })
 
@@ -417,14 +430,36 @@ describe('selections', () => {
   })
 })
 
-describe('webhook URLs of a page', () => {
-  it('ACTIVITY.RECORD-1: setting webhook URLs is recorded as page.webhook-urls', async () => {
-    const pages = await pagesService()
-    const set = async (url: string): Promise<unknown> => await pages.setUserWebhookURLs(person, 'home', pageVersion('home'), [url])
+describe('webhook URLs of a composition', () => {
+  it('ACTIVITY.RECORD-1: setting webhook URLs is recorded as composition.webhook-urls', async () => {
+    const compositions = await compositionsService()
+    const set = async (url: string): Promise<unknown> => await compositions.setUserWebhookURLs(person, 'home', compositionVersion('home'), [url])
 
-    await expectSucceeded(async () => await set('https://hooks.test/h'), 'page.webhook-urls', { page: 'home' })
+    await expectSucceeded(async () => await set('https://hooks.test/h'), 'composition.webhook-urls', { composition: 'home' })
 
     const refused = await entriesOf(async () => { await set('https://other.test/h').catch(() => {}) })
-    expect(refused).toMatchObject([{ action: 'page.webhook-urls', target: { page: 'home' }, outcome: 'failed', error: 'pages/webhook-origin-not-allowed' }])
+    expect(refused).toMatchObject([{ action: 'composition.webhook-urls', target: { composition: 'home' }, outcome: 'failed', error: 'compositions/webhook-origin-not-allowed' }])
+  })
+})
+
+describe('targets of a component', () => {
+  const uid = source.uid
+
+  it.each([
+    { action: 'component.target.add', command: 'addComponentTarget', held: { first: targetOf('one') } },
+    { action: 'component.target.remove', command: 'removeComponentTarget', held: { first: targetOf('one'), second: targetOf('two') } }
+  ])('ACTIVITY.RECORD-1: changing targets is recorded: $action', async ({ action, command, held }) => {
+    testLanguage.current = createTestLanguage()
+    const commands = await service('/src/routes/(admin)/components/editor/[componentId]/targets.remote')
+    const change = async (version: string): Promise<Parsed> => await commands[command]({ uid, target: 'second', version })
+    const target = { component: uid, target: 'second' }
+    storeTargets(uid, held)
+    const stale = sourceVersion(uid)
+    storeTargets(uid, held)
+
+    const failed = await entriesOf(async () => await change(stale))
+    expect(failed).toMatchObject([{ action, target, outcome: 'failed', error: 'conflict/modified-since' }])
+
+    await expectSucceeded(async () => await change(sourceVersion(uid)), action, target)
   })
 })

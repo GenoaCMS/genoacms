@@ -1,13 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { slh_dsa_sha2_128s as rootScheme } from '@noble/post-quantum/slh-dsa.js'
 import { ml_dsa65 as subordinateScheme } from '@noble/post-quantum/ml-dsa.js'
-import { Verifier, REGISTRY_PATH, pageTreePath, publicationPath } from './client.js'
+import { Verifier, REGISTRY_PATH, compositionTreePath, publicationPath } from './client.js'
 import { digest, type JsonValue } from './canonical.js'
 import { deriveKeyId } from './registry.js'
 import * as keys from '../../test/keyManifests.js'
 import { pastRefreshWait } from '../../test/timers.js'
 import { resolveTree } from '../execute/resolve.js'
-import { renderTree } from '../../test/pages.js'
+import { renderTree } from '../../test/compositions.js'
 
 /**
  * **The live attack demonstration, as regression tests.**
@@ -19,7 +19,7 @@ import { renderTree } from '../../test/pages.js'
  * | :--- | :--- |
  * | **1** | Substitute a tampered `executableCode` in the bucket |
  * | **2** | Serve an artifact signed by an unknown key |
- * | **3** | Repoint a published page tree in the bucket |
+ * | **3** | Repoint a published composition tree in the bucket |
  *
  * Attacks against the safety ruleset and against authorization are answered elsewhere and are not
  * here.
@@ -92,7 +92,7 @@ const HONEST_CODE = 'export default function () { return "honest" }'
  */
 const HOSTILE_CODE = 'export default function () { globalThis.__pwned = true; return "hostile" }'
 
-const PAGE = 'home'
+const COMPOSITION = 'home'
 const UID = 'component-1'
 const PUBLICATION_ID = 'publication-1'
 
@@ -109,12 +109,12 @@ const publication = (over: { executableCode?: string } = {}): JsonValue => ({
   executables: [{
     platform: 'web-esmodule',
     executableCode: over.executableCode ?? HONEST_CODE,
-    compiledAt: 0,
+    encoding: 'text', platformBound: true, compiledAt: 0,
     ceilings: { maxFuel: 1_000_000, maxDepth: 100, maxAllocation: 10_000_000 }
   }]
 } as JsonValue)
 
-const pageTree = (over: Record<string, unknown> = {}): JsonValue => ({
+const compositionTree = (over: Record<string, unknown> = {}): JsonValue => ({
   component: 'Hero',
   type: 'dynamic',
   uid: UID,
@@ -136,10 +136,10 @@ const verifier = (): Verifier => new Verifier({
   }
 })
 
-/** Reads the page the way a consumer does, and refuses to proceed on anything but a valid tree. */
-const readPage = async (client: Verifier) => {
-  const verdict = await client.pageTree(PAGE)
-  if (verdict === undefined) throw new Error('the page was not published')
+/** Reads the composition the way a consumer does, and refuses to proceed on anything but a valid tree. */
+const readComposition = async (client: Verifier) => {
+  const verdict = await client.compositionTree(COMPOSITION)
+  if (verdict === undefined) throw new Error('the composition was not published')
   return verdict
 }
 
@@ -164,7 +164,7 @@ beforeEach(() => {
     ),
     [keys.keyFilePathOf(instanceKeyId)]: keys.keyFileOf(instance),
     [publicationPath(UID, PUBLICATION_ID)]: signed('genoacms.componentPublication.v1', publication()),
-    [pageTreePath(PAGE)]: signed('genoacms.pageTree.v1', pageTree())
+    [compositionTreePath(COMPOSITION)]: signed('genoacms.compositionTree.v1', compositionTree())
   }
 })
 
@@ -179,7 +179,7 @@ describe('the instance before any attack', () => {
 
   it('renders, and evaluates the published code exactly once', async () => {
     const client = verifier()
-    const rendered = await renderTree(client, (await readPage(client)).value, {
+    const rendered = await renderTree(client, (await readComposition(client)).value, {
       loader: async (code) => {
         loader(code)
         return { default: () => element('HERO') }
@@ -207,16 +207,16 @@ describe('attack 1 — a tampered executableCode in the bucket', () => {
       ...envelope,
       payload: {
         ...envelope.payload,
-        executables: [{ platform: 'web-esmodule', executableCode: HOSTILE_CODE, compiledAt: 0, ceilings: { maxFuel: 1000000, maxDepth: 100, maxAllocation: 10000000 } }]
+        executables: [{ platform: 'web-esmodule', executableCode: HOSTILE_CODE, encoding: 'text', platformBound: true, compiledAt: 0, ceilings: { maxFuel: 1000000, maxDepth: 100, maxAllocation: 10000000 } }]
       }
     }
   }
 
   it('is refused, and the hostile code is never evaluated', async () => {
     const client = verifier()
-    // Read the page *before* the swap: the attacker cannot be assumed to strike between two of the
-    // consumer's own fetches, and the page tree is not what was tampered with.
-    const tree = (await readPage(client)).value
+    // Read the composition *before* the swap: the attacker cannot be assumed to strike between two of the
+    // consumer's own fetches, and the composition tree is not what was tampered with.
+    const tree = (await readComposition(client)).value
     swapTheCode()
 
     const rendered = await renderTree(client, tree, { loader })
@@ -232,7 +232,7 @@ describe('attack 1 — a tampered executableCode in the bucket', () => {
     const client = verifier()
     swapTheCode()
 
-    const resolved = await resolveTree(client, (await readPage(client)).value, {})
+    const resolved = await resolveTree(client, (await readComposition(client)).value, {})
 
     expect(resolved.ok).toBe(false)
     expect(!resolved.ok && resolved.reason).toContain('envelope-signature-invalid')
@@ -246,7 +246,7 @@ describe('attack 1 — a tampered executableCode in the bucket', () => {
       bucket[publicationPath(UID, PUBLICATION_ID)] =
         signedByAttacker('genoacms.componentPublication.v1', publication({ executableCode: HOSTILE_CODE }))
 
-      const rendered = await renderTree(client, (await readPage(client)).value, { loader })
+      const rendered = await renderTree(client, (await readComposition(client)).value, { loader })
 
       expect(rendered.ok).toBe(false)
       expect(loader).not.toHaveBeenCalled()
@@ -259,7 +259,7 @@ describe('attack 2 — an artifact signed by an unknown key', () => {
       bucket[publicationPath(UID, PUBLICATION_ID)] =
         signedByAttacker('genoacms.componentPublication.v1', publication())
 
-      const rendered = await renderTree(client, (await readPage(client)).value, { loader })
+      const rendered = await renderTree(client, (await readComposition(client)).value, { loader })
 
       expect(rendered.ok).toBe(false)
       expect(loader).not.toHaveBeenCalled()
@@ -302,17 +302,17 @@ describe('attack 2 — an artifact signed by an unknown key', () => {
       signedByAttacker('genoacms.componentPublication.v1', publication({ executableCode: HOSTILE_CODE }))
 
     expect(await client.loadRegistry()).toMatchObject({ valid: false })
-    // And the page is unreachable as a consequence, rather than merely the registry being refused.
-    expect(await client.pageTree(PAGE)).toMatchObject({ valid: false })
+    // And the composition is unreachable as a consequence, rather than merely the registry being refused.
+    expect(await client.compositionTree(COMPOSITION)).toMatchObject({ valid: false })
     expect(loader).not.toHaveBeenCalled()
   })
 })
 
-describe('attack 3 — repointing a published page in the bucket', () => {
+describe('attack 3 — repointing a published composition in the bucket', () => {
   /**
-   * **The attack that signing the page tree exists to answer.** Before it was signed, bucket write
+   * **The attack that signing the composition tree exists to answer.** Before it was signed, bucket write
    * was enough to
-   * change which component a page renders without breaking any signature: every publication stayed
+   * change which component a composition renders without breaking any signature: every publication stayed
    * genuine and correctly signed, and only the document saying *which* to render was swapped.
    *
    * So the tampered tree below is deliberately well-formed and points at a real, properly signed
@@ -330,45 +330,45 @@ describe('attack 3 — repointing a published page in the bucket', () => {
         uid: OTHER_UID,
         publicationId: OTHER_PUBLICATION_ID,
         name: 'Other',
-        executables: [{ platform: 'web-esmodule', executableCode: HOSTILE_CODE, compiledAt: 0, ceilings: { maxFuel: 1000000, maxDepth: 100, maxAllocation: 10000000 } }]
+        executables: [{ platform: 'web-esmodule', executableCode: HOSTILE_CODE, encoding: 'text', platformBound: true, compiledAt: 0, ceilings: { maxFuel: 1000000, maxDepth: 100, maxAllocation: 10000000 } }]
       } as JsonValue
     )
   })
 
   it('refuses a tree repointed at a different component', async () => {
-    bucket[pageTreePath(PAGE)] = {
-      ...bucket[pageTreePath(PAGE)] as object,
-      payload: pageTree({ component: 'Other', uid: OTHER_UID, publicationId: OTHER_PUBLICATION_ID })
+    bucket[compositionTreePath(COMPOSITION)] = {
+      ...bucket[compositionTreePath(COMPOSITION)] as object,
+      payload: compositionTree({ component: 'Other', uid: OTHER_UID, publicationId: OTHER_PUBLICATION_ID })
     }
 
-    const verdict = await verifier().pageTree(PAGE)
+    const verdict = await verifier().compositionTree(COMPOSITION)
 
     expect(verdict).toMatchObject({ valid: false, reason: 'envelope-signature-invalid' })
     expect(loader).not.toHaveBeenCalled()
   })
 
   it('refuses it even though every publication it points at is genuine', async () => {
-    // Stated separately because it is the whole of why the page tree is signed. The attacker writes no invalid
+    // Stated separately because it is the whole of why the composition tree is signed. The attacker writes no invalid
     // document here -- both publications are the instance's own, signed by the instance's own key.
     const client = verifier()
     expect(await client.component({ uid: OTHER_UID, publicationId: OTHER_PUBLICATION_ID }))
       .toMatchObject({ valid: true })
 
-    bucket[pageTreePath(PAGE)] = {
-      ...bucket[pageTreePath(PAGE)] as object,
-      payload: pageTree({ component: 'Other', uid: OTHER_UID, publicationId: OTHER_PUBLICATION_ID })
+    bucket[compositionTreePath(COMPOSITION)] = {
+      ...bucket[compositionTreePath(COMPOSITION)] as object,
+      payload: compositionTree({ component: 'Other', uid: OTHER_UID, publicationId: OTHER_PUBLICATION_ID })
     }
 
-    expect(await client.pageTree(PAGE)).toMatchObject({ valid: false })
+    expect(await client.compositionTree(COMPOSITION)).toMatchObject({ valid: false })
   })
 
   it('refuses a tree re-signed by the attacker', async () => await pastRefreshWait(async () => {
-      bucket[pageTreePath(PAGE)] = signedByAttacker(
-        'genoacms.pageTree.v1',
-        pageTree({ component: 'Other', uid: OTHER_UID, publicationId: OTHER_PUBLICATION_ID })
+      bucket[compositionTreePath(COMPOSITION)] = signedByAttacker(
+        'genoacms.compositionTree.v1',
+        compositionTree({ component: 'Other', uid: OTHER_UID, publicationId: OTHER_PUBLICATION_ID })
       )
 
-      const verdict = await verifier().pageTree(PAGE)
+      const verdict = await verifier().compositionTree(COMPOSITION)
 
       expect(verdict).toMatchObject({ valid: false })
       expect(verdict?.valid === false && verdict.reason).toContain('key-unresolvable')
@@ -377,12 +377,12 @@ describe('attack 3 — repointing a published page in the bucket', () => {
   it('returns no tree at all, rather than a degraded one', async () => {
     // There is no safe partial answer: the plausible tampering leaves a document that looks entirely
     // ordinary, so anything returned would be whatever was written to the bucket.
-    bucket[pageTreePath(PAGE)] = {
-      ...bucket[pageTreePath(PAGE)] as object,
-      payload: pageTree({ component: 'Other', uid: OTHER_UID, publicationId: OTHER_PUBLICATION_ID })
+    bucket[compositionTreePath(COMPOSITION)] = {
+      ...bucket[compositionTreePath(COMPOSITION)] as object,
+      payload: compositionTree({ component: 'Other', uid: OTHER_UID, publicationId: OTHER_PUBLICATION_ID })
     }
 
-    const verdict = await verifier().pageTree(PAGE)
+    const verdict = await verifier().compositionTree(COMPOSITION)
 
     expect(verdict?.valid).toBe(false)
     expect(verdict).not.toHaveProperty('value')
@@ -413,10 +413,10 @@ describe('attacks on the key files and the manifest', () => {
       [REGISTRY_PATH]: manifestAt(1, { supersededAt: 2 }),
       [keys.keyFilePathOf(kId)]: keys.keyFileOf(attacker, kId),
       [keys.keyFilePathOf(successorId)]: keys.keyFileOf(successor),
-      [pageTreePath(PAGE)]: keys.signedBySubordinate(attacker, 'genoacms.pageTree.v1', pageTree(), kId)
+      [compositionTreePath(COMPOSITION)]: keys.signedBySubordinate(attacker, 'genoacms.compositionTree.v1', compositionTree(), kId)
     }
 
-    const verdict = await verifierWith().pageTree(PAGE)
+    const verdict = await verifierWith().compositionTree(COMPOSITION)
 
     expect(verdict).toEqual({ valid: false, reason: `key-file-mismatch: ${kId} publicKey does not match the key manifest` })
     expect(loader).not.toHaveBeenCalled()
@@ -427,10 +427,10 @@ describe('attacks on the key files and the manifest', () => {
       [REGISTRY_PATH]: manifestAt(10, { supersededAt: 2 }),
       [keys.keyFilePathOf(kId)]: keys.keyFileOf(k),
       [keys.keyFilePathOf(successorId)]: keys.keyFileOf(successor),
-      [pageTreePath(PAGE)]: keys.signedBySubordinate(k, 'genoacms.pageTree.v1', pageTree())
+      [compositionTreePath(COMPOSITION)]: keys.signedBySubordinate(k, 'genoacms.compositionTree.v1', compositionTree())
     }
 
-    expect(await verifierWith(11).pageTree(PAGE)).toEqual({ valid: false, reason: 'registry-rollback: sequence 10 is below 11' })
-    expect(await verifierWith().pageTree(PAGE)).toMatchObject({ valid: true })
+    expect(await verifierWith(11).compositionTree(COMPOSITION)).toEqual({ valid: false, reason: 'registry-rollback: sequence 10 is below 11' })
+    expect(await verifierWith().compositionTree(COMPOSITION)).toMatchObject({ valid: true })
   }, 60_000)
 })

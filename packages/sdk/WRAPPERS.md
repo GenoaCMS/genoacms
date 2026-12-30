@@ -1,6 +1,6 @@
 # Writing a framework renderer
 
-`@genoacms/sdk` reads a page, verifies it and binds each value to what its component takes. What is
+`@genoacms/sdk` reads a composition, verifies it and binds each value to what its component takes. What is
 left is framework-shaped: putting *your framework's* component on the screen.
 
 `@genoacms/react`, `@genoacms/vue` and `@genoacms/svelte` do that for three frameworks. For another
@@ -22,14 +22,14 @@ const solid = components => defineRenderer({
 
 const genoa = await hoistGenoa({ rootPublicKey, storage, components: solid({ Hero, Card }) })
 
-const page = await genoa.page('home')
-if (page.ok) {
-  const rendered = await genoa.render(page)
+const composition = await genoa.composition('home')
+if (composition.ok) {
+  const rendered = await genoa.render(composition)
   if (rendered.ok) main.append(rendered.value)    // rendered.unmount() removes it again
 }
 ```
 
-That is a working integration. `genoa.render` renders the whole page to a DOM node, calling `mount`
+That is a working integration. `genoa.render` renders the whole composition to a DOM node, calling `mount`
 for each prebuilt node that is the root or sits under a component written in the CMS.
 
 | Argument | |
@@ -51,7 +51,7 @@ Four rules:
 ## `view`
 
 ```ts
-interface PageView<C> {
+interface CompositionView<C> {
   componentFor: (node: ResolvedPrebuiltNode) => C          // your component for a prebuilt node
   render: (node: ResolvedNode) => Promise<Rendered>        // a subtree as a DOM node
   report: (failure: NodeFailure) => void                   // a component error your framework caught
@@ -74,18 +74,39 @@ if (rendered.ok) {
 Place the node, never its markup: `innerHTML` or `{@html}` would discard every event handler the
 component attached.
 
-## Rendering in your framework's own tree
+## Components for other platforms
 
-`genoa.render` gives a DOM node. A framework usually wants the page inside its own component tree, so
-that context, routing and error boundaries work. `genoa.view(page)` is for that:
+A component written in the CMS can be built for another platform than the browser, such as `wasm`. The site says
+how such a build is shown, and a renderer can let it say so with a component of your framework. Take
+the components by platform, and give both of these:
 
 ```ts
-const viewed = genoa.view(page, { onfailure })
+const solid = (components, { runtimes } = {}) => defineRenderer({
+  components,
+  runtimes,                                    // by platform
+  mount (component, node, host, view) { /* as above */ },
+  mountRuntime (component, props, host, view) {
+    // put `component` into `host`, with `props` as its props: node, passthrough and onfailure
+    return () => { /* remove what was added */ }
+  }
+})
+```
+
+The rules of `mount` hold. `defineRenderer` throws a `TypeError` for `runtimes` without `mountRuntime`. A renderer that
+gives neither goes on working, and a site cannot register such components with it.
+
+## Rendering in your framework's own tree
+
+`genoa.render` gives a DOM node. A framework usually wants the composition inside its own component tree, so
+that context, routing and error boundaries work. `genoa.view(composition)` is for that:
+
+```ts
+const viewed = genoa.view(composition, { onfailure })
 if (!viewed.ok) refuse(viewed.reason)
 else show(viewed.root, viewed.view)
 ```
 
-Your page component walks `viewed.root`: a prebuilt node becomes your framework's element from
+Your composition component walks `viewed.root`: a prebuilt node becomes your framework's element from
 `view.componentFor(node)`, and a dynamic one a host element filled through `view.render(node)`. Put
 `view` in context, so that a consumer's component can render its slot with a `Children` component
 and receive only its own props.
@@ -104,7 +125,7 @@ Copy this, fill in the framework, and paste it.
 >   | { type: 'prebuilt', name: string, component: string, values: Record<string, unknown>, slots: string[] }
 >   | { type: 'dynamic', name: string, component: string, values: unknown[], slots: number[] }
 >
-> interface PageView<C> {
+> interface CompositionView<C> {
 >   componentFor: (node: ResolvedPrebuiltNode) => C
 >   render: (node: ResolvedNode) => Promise<
 >     | { ok: true, value: Node, unmount: () => void }
@@ -114,16 +135,16 @@ Copy this, fill in the framework, and paste it.
 >
 > defineRenderer<C>({
 >   components: Record<string, C>,   // by publication name
->   mount (component: C, node: ResolvedPrebuiltNode, host: Element, view: PageView<C>): (() => void) | void
+>   mount (component: C, node: ResolvedPrebuiltNode, host: Element, view: CompositionView<C>): (() => void) | void
 > })
 > ```
 >
 > A site uses it as `hoistGenoa({ components: myRenderer({ Hero }) })`, then either
-> `genoa.render(page)` for a DOM node, or `genoa.view(page, { onfailure })`, which answers
+> `genoa.render(composition)` for a DOM node, or `genoa.view(composition, { onfailure })`, which answers
 > `{ ok: true, root, view }` or `{ ok: false, reason }`.
 >
-> Write the renderer, a `Children` component taking `nodes`, and a `GenoaPage` component taking
-> `page`, following these rules exactly:
+> Write the renderer, a `Children` component taking `nodes`, and a `GenoaComposition` component taking
+> `composition`, following these rules exactly:
 >
 > 1. `mount` mounts the component into `host` with `node.values` as its props, and returns a function
 >    that removes it. Errors the framework catches go to `view.report`.
@@ -134,7 +155,7 @@ Copy this, fill in the framework, and paste it.
 >    `view.render(child)`. Never use `innerHTML` or an equivalent. Call `unmount` when the element
 >    goes away, also when the render finishes after it has gone.
 > 5. Pass `view` through context, not through the props of a consumer's components.
-> 6. `GenoaPage` asks `genoa.view` again only when `page` changes, and tells the application when the
+> 6. `GenoaComposition` asks `genoa.view` again only when `composition` changes, and tells the application when the
 >    answer is a refusal.
 >
 > Write idiomatic **&lt;FRAMEWORK&gt;**. Explain any place where the framework cannot express one of
@@ -149,10 +170,10 @@ present — and `useGenoaNodeUid()`. A dynamic node's host element carries the a
 
 ## Server rendering
 
-Components build DOM nodes, so rendering needs a document. A server can read a page with a hoist that
-has `rootPublicKey` and `storage`, and send it to a browser whose hoist has only `components`: a page
+Components build DOM nodes, so rendering needs a document. A server can read a composition with a hoist that
+has `rootPublicKey` and `storage`, and send it to a browser whose hoist has only `components`: a composition
 is plain data. The browser then renders what the *server* verified, so the server is the consumer and
-the browser trusts it. To have the browser verify for itself, read the page there.
+the browser trusts it. To have the browser verify for itself, read the composition there.
 
 ## Publishing a renderer
 

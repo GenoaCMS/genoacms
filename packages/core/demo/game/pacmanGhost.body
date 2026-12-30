@@ -1,0 +1,64 @@
+const WIDTH = 12
+const HEIGHT = 14
+const HEAD = 2
+
+function paint (view: DataView, x: i32, y: i32, rgba: u32): void {
+  view.setUint32(8 + (y * WIDTH + x) * 4, rgba)
+}
+
+function paintBlock (view: DataView, left: i32, top: i32, width: i32, height: i32, rgba: u32): void {
+  for (let y = top; y < top + height; y++) {
+    for (let x = left; x < left + width; x++) paint(view, x, y, rgba)
+  }
+}
+
+function isBody (x: i32, row: i32, step: i32): bool {
+  if (row < 6) {
+    const dx = x as f64 - 5.5
+    const dy = row as f64 - 6
+    return dx * dx + dy * dy <= 39
+  }
+  return row < HEIGHT - HEAD - 1 || (x + step) % 4 < 2
+}
+
+function wear (view: DataView, worn: Uint8Array): void {
+  if (worn.length < 8) return
+  const given = new DataView(worn.buffer, worn.byteOffset, worn.byteLength)
+  const width = given.getUint32(0, true)
+  const height = given.getUint32(4, true)
+  if (width < 1 || width > 16 || height < 1 || height > 16) return
+  const size = 8 + width * height * 4
+  if (size != worn.length) return
+  const left = (WIDTH - (width as i32)) / 2
+  for (let y = 0; y < min(height as i32, HEIGHT); y++) {
+    for (let x = 0; x < (width as i32); x++) {
+      const pixel = given.getUint32(8 + (y * (width as i32) + x) * 4)
+      const inside = left + x >= 0 && left + x < WIDTH
+      if (inside && (pixel & 0xff) != 0) paint(view, left + x, y, pixel)
+    }
+  }
+}
+
+const picture = new Uint8Array(8 + WIDTH * HEIGHT * 4)
+const view = new DataView(picture.buffer)
+view.setUint32(0, WIDTH, true)
+view.setUint32(4, HEIGHT, true)
+
+const given = new DataView(passthrough.buffer, passthrough.byteOffset, passthrough.byteLength)
+const step = (given.getUint32(0, true) / 4 % 2 * 2) as i32
+const direction = given.getUint32(4, true)
+const lookX = direction == 0 ? 1 : (direction == 2 ? -1 : 0)
+const lookY = direction == 1 ? 1 : (direction == 3 ? -1 : 0)
+
+const rgba = (U32.parseInt(color.slice(1), 16) << 8) | 0xff
+for (let row = 0; row < HEIGHT - HEAD; row++) {
+  for (let x = 0; x < WIDTH; x++) {
+    if (isBody(x, row, step)) paint(view, x, row + HEAD, rgba)
+  }
+}
+for (let eye = 2; eye <= 7; eye += 5) {
+  paintBlock(view, eye, 5, 3, 3, 0xffffffff)
+  paintBlock(view, eye + 1 + lookX, 6 + lookY, 1, 1, 0x101060ff)
+}
+for (let i = 0; i < wears.length; i++) wear(view, wears[i])
+return picture

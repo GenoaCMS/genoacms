@@ -29,7 +29,7 @@ const recordNames = (): string[] => memory.names().filter(name => name.startsWit
 function deliveryRecord (urls: string[], deliveryId = DELIVERY, createdAt = CREATED_AT): Parsed {
   return {
     deliveryId,
-    event: { event: 'page.built', page: 'home', treeDigest: TREE_DIGEST },
+    event: { event: 'composition.built', composition: 'home', treeDigest: TREE_DIGEST },
     createdAt,
     outstanding: urls.map(url => ({ url, reason: 'status 503', at: createdAt }))
   }

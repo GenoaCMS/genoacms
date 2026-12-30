@@ -6,7 +6,7 @@ import { isNotFound } from '@genoacms/contracts/storage'
 import { CORE } from './build'
 
 export interface ConsumingSite {
-  url: (page: string) => string
+  url: (composition: string) => string
   close: () => Promise<void>
 }
 
@@ -31,8 +31,8 @@ const show = async () => {
     storage: httpSource(location.origin + '/bucket'),
     rootPublicKey: new Uint8Array(${JSON.stringify([...rootPublicKey])})
   })
-  const page = await genoa.page(new URLSearchParams(location.search).get('page'))
-  const rendered = await genoa.render(page, { onfailure: failure => { window.failures.push(failure) } })
+  const composition = await genoa.composition(new URLSearchParams(location.search).get('composition'))
+  const rendered = await genoa.render(composition, { onfailure: failure => { window.failures.push(failure) } })
   if (rendered.ok) document.querySelector('#page').append(rendered.value)
   else window.failures.push({ reason: rendered.reason })
 }
@@ -120,12 +120,12 @@ const closed = async (server: Server): Promise<void> => {
   await new Promise<void>(resolve => { server.close(() => { resolve() }) })
 }
 
-/** A site that renders published pages of the test bucket with the SDK, trusting `rootPublicKey`. */
+/** A site that renders published compositions of the test bucket with the SDK, trusting `rootPublicKey`. */
 export async function startConsumingSite (rootPublicKey: Uint8Array): Promise<ConsumingSite> {
   const server = serve(await bundledFiles(siteSource(rootPublicKey)))
   const origin = await listening(server)
   return {
-    url: page => `${origin}/?${new URLSearchParams({ page }).toString()}`,
+    url: composition => `${origin}/?${new URLSearchParams({ composition }).toString()}`,
     close: async () => { await closed(server) }
   }
 }

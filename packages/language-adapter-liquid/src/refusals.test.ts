@@ -343,7 +343,7 @@ describe('what a template is refused for', () => {
   it.each(PLACING_TAGS)('LIQUID.ADAPTER-4: a tag that places a component says what to do: $name', async ({ name }) => {
     const [diagnostic] = await expectRules(`{% ${name} 'card' %}`, ['unsupported-tag'])
 
-    expect(diagnostic.message).toBe(`${unsupportedTag(name)} Give this component a slot, and choose its children on the page.`)
+    expect(diagnostic.message).toBe(`${unsupportedTag(name)} Give this component a slot, and choose its children in the composition.`)
   })
 
   it.each(WRONG_TAGS)('LIQUID.TEMPLATE-1: a tag out of place is refused: $name', async ({ body, rule }) => {

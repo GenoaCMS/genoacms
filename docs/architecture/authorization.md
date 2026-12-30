@@ -3,7 +3,7 @@ type: architecture
 title: Authorization in core
 namespace: ACCESS
 codes: [SCREEN, GRANT, MANIFEST, DECLARATION, RESOLUTION, CHANGE, CHECK]
-verified: 0bf6d1d4
+verified: ea57a18c
 ---
 
 # Authorization in core
@@ -32,11 +32,11 @@ flowchart LR
   merge["merged source (DECLARATION-2, DECLARATION-3)"] -->|RESOLUTION-1| resolve["grants of a subject"]
   resolve -->|RESOLUTION-4| cache["per-subject cache"]
   cache -->|RESOLUTION-3| ctx["AuthContext of the request"]
-  ctx -->|CHECK-1, GRANT-3| services["gated services:<br/>STORAGE.BUCKET-2, COLLECTIONS.DOCUMENT-1, COMPONENTS.CATALOG-11, COMPONENTS.PAGE-10, CHECK-3, SIGNING.SCREEN, AGENT.TOOL-17"]
+  ctx -->|CHECK-1, GRANT-3| services["gated services:<br/>STORAGE.BUCKET-2, COLLECTIONS.DOCUMENT-1, COMPONENTS.CATALOG-11, COMPONENTS.COMPOSITION-10, CHECK-3, SIGNING.SCREEN, AGENT.TOOL-17"]
 ```
 
 The permissions of each domain's operations live with the domain: `storage.md` STORAGE.BUCKET-2,
-`collections.md` COLLECTIONS.DOCUMENT-1 to COLLECTIONS.DOCUMENT-3, `components/` COMPONENTS.CATALOG-11 and COMPONENTS.PAGE-10, `signing.md` SIGNING.SCREEN-1 to SIGNING.SCREEN-4,
+`collections.md` COLLECTIONS.DOCUMENT-1 to COLLECTIONS.DOCUMENT-3, `components/` COMPONENTS.CATALOG-11 and COMPONENTS.COMPOSITION-10, `signing.md` SIGNING.SCREEN-1 to SIGNING.SCREEN-4,
 `agent-access.md` AGENT.ACCOUNT-5, AGENT.TOOL-17 and AGENT.TOOL-29. This document holds the configuration operations (CHECK-3).
 
 Out of scope, and specified elsewhere or not yet: the session lifecycle (access and refresh tokens,
@@ -99,8 +99,8 @@ and is marked as declared. `New role` is offered to a holder of `config:roles:ma
 
 A row chooses its permission in two steps: a category, as tabs, then a permission of that category
 in a combobox with the placeholder `Select permission...`. The categories, in order, are
-`Storage` (permissions starting `storage:`), `Database` (`db:`), `Content` (`pages:` and
-`components:`, in the groups `Pages` and `Components`) and `Configuration` (`config:`). An option's
+`Storage` (permissions starting `storage:`), `Database` (`db:`), `Content` (`compositions:` and
+`components:`, in the groups `Compositions` and `Components`) and `Configuration` (`config:`). An option's
 value is the permission; its label drops the leading segments every option of its group shares, and
 reads `_` as a space. A row opens on the category of its permission, or on `Storage` when it has none.
 
@@ -183,7 +183,7 @@ These twenty strings are the permissions, and nothing else is one. A string is a
 | `storage:bucket:read`, `storage:bucket:write`, `storage:bucket:delete` | storage | bucket |
 | `db:collection:read`, `db:collection:write`, `db:collection:delete` | database | collection |
 | `components:read`, `components:register`, `components:modify`, `components:code` | content | instance |
-| `pages:read`, `pages:content_edit`, `pages:structure_edit`, `pages:publish`, `pages:delete` | content | instance |
+| `compositions:read`, `compositions:content_edit`, `compositions:structure_edit`, `compositions:publish`, `compositions:delete` | content | instance |
 | `config:users:manage`, `config:roles:manage`, `config:keys:manage`, `config:security:manage`, `config:webhooks:manage` | configuration | instance |
 
 A permission scoped to a bucket or a collection is resource-scoped; the others are instance-scoped.
@@ -509,7 +509,7 @@ is decided after `user/invalid-principal-key` and before `user/declared-in-confi
 #### ACCESS.CHECK-1 · Every operation is checked first
 
 Every operation a user reaches, in the admin interface or through `/mcp`, demands its permissions
-(STORAGE.BUCKET-2, COLLECTIONS.DOCUMENT-1, COMPONENTS.CATALOG-11, COMPONENTS.PAGE-10, SIGNING.SCREEN-1 to SIGNING.SCREEN-4, CHECK-3, AGENT.TOOL-17, AGENT.TOOL-29) before it changes anything,
+(STORAGE.BUCKET-2, COLLECTIONS.DOCUMENT-1, COMPONENTS.CATALOG-11, COMPONENTS.COMPOSITION-10, SIGNING.SCREEN-1 to SIGNING.SCREEN-4, CHECK-3, AGENT.TOOL-17, AGENT.TOOL-29) before it changes anything,
 at the point its domain's statement names. A principal holding no grant is refused every one of
 them before anything is read.
 

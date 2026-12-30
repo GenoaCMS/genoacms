@@ -166,9 +166,9 @@ describe.skipIf(!enabled).sequential('the configuration screens through the runn
 
     it('ACCESS.SCREEN-3: an instance-scoped permission becomes one grant over *', async () => {
       const dialog = await openNewRole(session.page)
-      await choose(dialog, 'Content', 'pages:read')
+      await choose(dialog, 'Content', 'compositions:read')
 
-      expect(await grantsOf(dialog)).toStrictEqual([{ permission: 'pages:read', resource: '*' }])
+      expect(await grantsOf(dialog)).toStrictEqual([{ permission: 'compositions:read', resource: '*' }])
     })
 
     it('ACCESS.SCREEN-2, ACCESS.SCREEN-3: a collection read row shows its fields once the collection is on, and records the fields switched on', async () => {

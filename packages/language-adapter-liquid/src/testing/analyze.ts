@@ -21,6 +21,6 @@ export const compile = async (
   await createLanguageAdapter().compileBundle(compilationOf(body, variables, ceilings))
 
 export const diagnosticsOf = async (body: string, variables: Variable[] = []): Promise<Diagnostic[]> =>
-  (await createLanguageAdapter().analyze({ body, shape: shapeOf(variables), fetchOrigins: [] })).diagnostics
+  (await createLanguageAdapter().analyze({ body, shape: shapeOf(variables), platform: 'web-esmodule', fetchOrigins: [] })).diagnostics
 
 export const rulesOf = (diagnostics: Diagnostic[]): string[] => diagnostics.map(diagnostic => diagnostic.rule)

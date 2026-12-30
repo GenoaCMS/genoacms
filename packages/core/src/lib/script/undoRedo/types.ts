@@ -5,7 +5,7 @@ import type { Diff } from 'deep-diff'
  *
  * ## Why it is an adjunct and not a wrapper
  *
- * Two things in the CMS are edited with undo and redo — a page's contents and a component's
+ * Two things in the CMS are edited with undo and redo — a composition's contents and a component's
  * attributes — and both carried `history` and `future` as fields of their own. Wrapping the edited
  * thing in an envelope would fix the duplication and introduce a worse problem: the current state
  * would live inside the envelope, and the description of a component has to be stored **on its own**

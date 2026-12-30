@@ -41,20 +41,10 @@ import { bytesToHex } from '@noble/hashes/utils.js'
  *
  * ## Executables are a list
  *
- * One publication, several targets. A component is released once and may be compiled for every
- * platform its language adapter can emit — so the platform belongs to an *entry* rather than to the
- * publication, and adding a second target later is another element rather than another signed
- * format.
+ * One publication, one bundle for each target (COMPONENTS.PUBLICATION-8). A composition pins
+ * `{uid, publicationId}`, so the platform belongs to an entry and never to the publication.
  *
- * Today there is exactly one entry, because `language-adapter-ts` emits `web-esmodule` and nothing
- * else. Writing it as a list anyway costs nothing now and keeps the page from ever having to pin a
- * platform: a page pins `{uid, publicationId}`, so if publications were per-platform, a page built
- * on a web instance could not be served to a native consumer.
- *
- * **The cost, stated:** a consumer downloads the bundles for platforms it cannot run. That is zero
- * while there is one platform. If it ever stops being zero, the answer is to move `executableCode`
- * out to a file of its own and keep a SHA-256 digest here — which is no weaker, because the
- * envelope's own digest is already SHA-256 over the canonical form.
+ * **The cost, stated:** a consumer downloads the bundles for platforms it cannot run.
  */
 
 /**
@@ -77,6 +67,8 @@ interface ReleaseSubject {
   note: string
 }
 
+type ExecutableEncoding = 'text' | 'base64'
+
 /**
  * A compiled bundle for one target.
  *
@@ -87,6 +79,10 @@ interface ReleaseSubject {
 interface PublishedExecutable {
   platform: ExecutablePlatform
   executableCode: string
+  /** How `executableCode` holds the build: as it is, or bytes in base64. */
+  encoding: ExecutableEncoding
+  /** Whether the build needs something only its own platform has. */
+  platformBound: boolean
   compiledAt: number
   /**
    * The bounds this bundle was compiled against.
@@ -165,6 +161,22 @@ const requireCode = (executableCode: string): string => {
   return executableCode
 }
 
+// COMPONENTS.PUBLICATION-4
+const requireEncoding = (encoding: ExecutableEncoding): ExecutableEncoding => {
+  if (encoding !== 'text' && encoding !== 'base64') {
+    throw new PublicationPayloadError('encoding', 'A component executable needs an encoding of text or base64')
+  }
+  return encoding
+}
+
+// COMPONENTS.PUBLICATION-4
+const requirePlatformBound = (platformBound: boolean): boolean => {
+  if (typeof platformBound !== 'boolean') {
+    throw new PublicationPayloadError('platformBound', 'A component executable needs to say whether it is bound to its platform')
+  }
+  return platformBound
+}
+
 /**
  * Refuses a bundle whose bounds are missing or unusable.
  *
@@ -183,6 +195,8 @@ const requireCeilings = (ceilings: GuardCeilings): GuardCeilings => {
 const buildExecutable = (executable: PublishedExecutable): PublishedExecutable => ({
   platform: requireIdentifier('platform', executable.platform),
   executableCode: requireCode(executable.executableCode),
+  encoding: requireEncoding(executable.encoding),
+  platformBound: requirePlatformBound(executable.platformBound),
   compiledAt: requireTimestamp('compiledAt', executable.compiledAt),
   ceilings: requireCeilings(executable.ceilings)
 })
@@ -331,6 +345,7 @@ export {
 }
 
 export type {
+  ExecutableEncoding,
   ReleaseSubject,
   PublishedExecutable,
   ComponentPublication,

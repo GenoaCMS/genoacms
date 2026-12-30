@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { JSDOM } from 'jsdom'
-import { Verifier, UnreachableError, pageTreePath, publicationPath, type Source } from './verify/client.js'
+import { Verifier, UnreachableError, compositionTreePath, publicationPath, type Source } from './verify/client.js'
 import type { JsonValue } from './verify/canonical.js'
-import { hoistGenoa } from './index.js'
+import { hoistGenoa, defineRenderer } from './index.js'
+import * as packageRoot from './index.js'
 import * as keys from '../test/keyManifests.js'
-import { dynamicNode, pageOf } from '../test/pages.js'
+import { dynamicNode, compositionOf } from '../test/compositions.js'
 import { BRIDGE_URL, bridgeCallerNode } from '../test/bridgeComponent.js'
 
 const SIGNING_MS = 60_000
@@ -47,7 +48,7 @@ const builtElsewhere = {
   executables: [{
     platform: ELSEWHERE_PLATFORM,
     executableCode: 'export default function component () { return 1 }',
-    compiledAt: 1_700_000_001_000,
+    encoding: 'text', platformBound: true, compiledAt: 1_700_000_001_000,
     ceilings: { maxFuel: 1_000_000, maxDepth: 100, maxAllocation: 10_000_000 }
   }]
 } as JsonValue
@@ -63,7 +64,7 @@ const tree = {
 const bucket = (): Record<string, unknown> => ({
   [keys.MANIFEST_PATH]: manifest(),
   [keys.keyFilePathOf(currentId)]: keys.keyFileOf(current),
-  [pageTreePath('home')]: keys.signedBySubordinate(current, 'genoacms.pageTree.v1', tree),
+  [compositionTreePath('home')]: keys.signedBySubordinate(current, 'genoacms.compositionTree.v1', tree),
   [publicationPath(UID, PUBLICATION_ID)]: keys.signedBySubordinate(current, 'genoacms.componentPublication.v1', publication),
   [publicationPath(UID, ELSEWHERE_ID)]: keys.signedBySubordinate(current, 'genoacms.componentPublication.v1', builtElsewhere)
 })
@@ -86,6 +87,20 @@ describe('hoisting the SDK', () => {
     expect(reads).toEqual([keys.MANIFEST_PATH])
     expect(await genoa.verifier.component({ uid: UID, publicationId: ELSEWHERE_ID, type: 'dynamic' }))
       .toMatchObject({ valid: true, value: { executable: { platform: ELSEWHERE_PLATFORM } } })
+  }, SIGNING_MS)
+
+  it('SDK.INIT-1: no export and no member of the hoist names a page', async () => {
+    const { source } = keys.recordingSource(bucket())
+
+    const genoa = await hoistGenoa({ rootPublicKey: root.publicKey, storage: source })
+    const names = [
+      ...Object.keys(packageRoot),
+      ...Object.keys(genoa),
+      ...Object.keys(genoa.verifier),
+      ...Object.getOwnPropertyNames(Verifier.prototype)
+    ]
+
+    expect(names.filter(name => /page/i.test(name))).toEqual([])
   }, SIGNING_MS)
 
   it('SDK.INIT-1: a reading hoist rejects an absent, unreachable or refused manifest', async () => {
@@ -115,7 +130,7 @@ describe('hoisting the SDK', () => {
     expect((refused as Error).message).toBe('registry-rollback: sequence 3 is below 4')
   }, SIGNING_MS)
 
-  it('SDK.INIT-1, SDK.J-1b, SDK.RESOLVE-3: a hoisted SDK renders a page with its documents', async () => {
+  it('SDK.INIT-1, SDK.J-1b, SDK.RESOLVE-3: a hoisted SDK renders a composition with its documents', async () => {
     const { source } = keys.recordingSource(bucket())
     const ada = { name: 'Ada' }
     const requested: string[] = []
@@ -124,11 +139,11 @@ describe('hoisting the SDK', () => {
     const components = { Hero: (...args: unknown[]) => { received = args; return element('ARTICLE') } }
 
     const genoa = await hoistGenoa({ rootPublicKey: root.publicKey, storage: source, documents, components } as never) as any
-    const page = await genoa.page('home')
-    expect(page).toMatchObject({ ok: true })
-    expect(page.root.values).toEqual({ authors: [ada] })
+    const composition = await genoa.composition('home')
+    expect(composition).toMatchObject({ ok: true })
+    expect(composition.root.values).toEqual({ authors: [ada] })
     expect(requested.splice(0)).toEqual(['1'])
-    const rendered = await genoa.render(page)
+    const rendered = await genoa.render(composition)
 
     expect(rendered.ok).toBe(true)
     expect(requested).toEqual([])
@@ -153,13 +168,13 @@ describe('hoisting the SDK', () => {
     const genoa = await hoistGenoa({ rootPublicKey: root.publicKey, storage: slow }) as any
 
     expect(delivered).toBe(true)
-    expect(typeof genoa.page).toBe('function')
+    expect(typeof genoa.composition).toBe('function')
     expect(typeof genoa.render).toBe('function')
     expect(typeof genoa.view).toBe('function')
     expect(genoa.verifier).toBeInstanceOf(Verifier)
   }, SIGNING_MS)
 
-  it('SDK.INIT-1, SDK.J-1c: a rendering hoist reads nothing and has no page', async () => {
+  it('SDK.INIT-1, SDK.J-1c: a rendering hoist reads nothing and has no composition', async () => {
     const network = vi.fn()
     vi.stubGlobal('fetch', network)
 
@@ -167,7 +182,7 @@ describe('hoisting the SDK', () => {
 
     expect(typeof genoa.render).toBe('function')
     expect(typeof genoa.view).toBe('function')
-    expect(genoa).not.toHaveProperty('page')
+    expect(genoa).not.toHaveProperty('composition')
     expect(genoa).not.toHaveProperty('verifier')
     expect(network).not.toHaveBeenCalled()
   })
@@ -221,7 +236,7 @@ describe('observing the selection after hoisting', () => {
     genoa.onselection('home', listener)
     genoa.preview({ origin: ORIGIN })
 
-    const data = { protocol: PROTOCOL, kind: 'highlight', page: 'home', nodeUid: 'n1' }
+    const data = { protocol: PROTOCOL, kind: 'highlight', composition: 'home', nodeUid: 'n1' }
     framed.dispatchEvent(Object.assign(new Event('message'), { data, origin: ORIGIN, source: framed.parent }))
 
     expect(listener.mock.calls.map(([nodeUid]) => nodeUid)).toEqual(['n1'])
@@ -243,7 +258,7 @@ describe('grants to components written in the CMS', () => {
     for (const grants of [undefined, { fetch: false }]) {
       const genoa = await hoisted(grants === undefined ? {} : { grants })
 
-      expect(await genoa.render(pageOf(caller)))
+      expect(await genoa.render(compositionOf(caller)))
         .toMatchObject({ ok: false, reason: expect.stringContaining('NoNetwork') })
     }
     expect(network).not.toHaveBeenCalled()
@@ -257,12 +272,12 @@ describe('grants to components written in the CMS', () => {
     vi.stubGlobal('document', newDocument())
 
     const open = await hoisted({ grants: { fetch: true } })
-    expect(await open.render(pageOf(caller))).toMatchObject({ ok: true, failures: [] })
+    expect(await open.render(compositionOf(caller))).toMatchObject({ ok: true, failures: [] })
     expect(environment).toHaveBeenCalledTimes(1)
     expect(environment.mock.calls[0][0]).toBe(BRIDGE_URL)
 
     const routed = await hoisted({ grants: { fetch: granted } })
-    expect(await routed.render(pageOf(caller))).toMatchObject({ ok: true, failures: [] })
+    expect(await routed.render(compositionOf(caller))).toMatchObject({ ok: true, failures: [] })
     expect(granted).toHaveBeenCalledTimes(1)
     expect(granted.mock.calls[0][0]).toBe(BRIDGE_URL)
     expect(environment).toHaveBeenCalledTimes(1)
@@ -278,7 +293,7 @@ describe('grants to components written in the CMS', () => {
       })
     })
 
-    const rendered = await genoa.render(pageOf(dynamicNode('Box')))
+    const rendered = await genoa.render(compositionOf(dynamicNode('Box')))
 
     expect(rendered).toMatchObject({ ok: true })
     expect(rendered.value.ownerDocument).toBe(granted)
@@ -292,14 +307,106 @@ describe('grants to components written in the CMS', () => {
       grants: { passthrough: hoistedPassthrough },
       loader: async () => ({ default: (...args: unknown[]) => { received.push(args.at(-1)); return element('DIV') } })
     })
-    const page = pageOf(dynamicNode('Box'))
+    const composition = compositionOf(dynamicNode('Box'))
 
-    await genoa.render(page, { passthrough: { b: 2, c: { x: 2 } } })
-    await genoa.render(page)
+    await genoa.render(composition, { passthrough: { b: 2, c: { x: 2 } } })
+    await genoa.render(composition)
 
     expect(received).toHaveLength(2)
     expect(received[0]).toEqual({ a: 1, b: 2, c: { x: 2 } })
     expect(received[1]).toBe(hoistedPassthrough)
     expect(hoistedPassthrough).toEqual(original)
   })
+})
+
+describe('other runtimes at the hoist', () => {
+  const WEB = 'web-esmodule'
+  const WASM_ID = 'publication-wasm'
+
+  const wasmPublication = {
+    uid: UID,
+    publicationId: WASM_ID,
+    publisherId: 'user-1',
+    publishedAt: 1_700_000_000_000,
+    note: 'released',
+    type: 'dynamic',
+    name: 'Canvas',
+    attributes: {},
+    attributeOrder: [],
+    executables: [{
+      platform: 'wasm',
+      executableCode: 'AGFzbQEAAAA=',
+      encoding: 'base64',
+      platformBound: false,
+      compiledAt: 1_700_000_001_000,
+      ceilings: { maxFuel: 1_000_000, maxDepth: 100, maxAllocation: 10_000_000 }
+    }]
+  } as JsonValue
+
+  const wasmBucket = (): Record<string, unknown> => ({
+    ...bucket(),
+    [publicationPath(UID, WASM_ID)]: keys.signedBySubordinate(current, 'genoacms.componentPublication.v1', wasmPublication),
+    [compositionTreePath('pixels')]: keys.signedBySubordinate(current, 'genoacms.compositionTree.v1', {
+      component: 'Canvas', type: 'dynamic', uid: UID, publicationId: WASM_ID, data: {}
+    } as JsonValue)
+  })
+
+  const reading = async (options: Record<string, unknown>) =>
+    await hoistGenoa({ rootPublicKey: root.publicKey, storage: keys.recordingSource(wasmBucket()).source, ...options } as never) as any
+
+  const canvas = (_node: unknown, { document }: { document: Document }): Element => document.createElement('canvas')
+
+  const renderer = () => defineRenderer({
+    components: {}, mount: () => {}, runtimes: { wasm: 'PixelCanvas' }, mountRuntime: () => {}
+  } as never)
+
+  const read = { ok: true, root: { executable: { platform: 'wasm' } } }
+  const unread = {
+    ok: false,
+    kind: 'refused',
+    reason: `publication-unsupported-platform: this SDK runs ${WEB}, and this publication was built for wasm`
+  }
+
+  const readsAs = async (options: () => Record<string, unknown>, expected: object) => {
+    const genoa = await reading(options())
+
+    expect(await genoa.composition('pixels')).toMatchObject(expected)
+  }
+
+  it.each([
+    { name: 'none', options: () => ({}), expected: unread },
+    { name: 'an entry for web-esmodule', options: () => ({ runtimes: { [WEB]: canvas } }), expected: unread },
+    { name: 'one that is undefined', options: () => ({ runtimes: { wasm: undefined } }), expected: unread },
+    { name: 'platforms given', options: () => ({ platforms: [WEB, 'wasm'] }), expected: read }
+  ])('SDK.INIT-1, SDK.RESOLVE-5: the platforms follow the runtimes: $name', async ({ options, expected }) => {
+    await readsAs(options, expected)
+  }, SIGNING_MS)
+
+  it.each([
+    { name: 'wasm', options: () => ({ runtimes: { wasm: canvas } }), expected: read },
+    { name: "a renderer's", options: () => ({ components: renderer() }), expected: read }
+  ])('SDK.INIT-1, SDK.RESOLVE-5: the platforms follow the runtimes: $name', async ({ options, expected }) => {
+    await readsAs(options, expected)
+  }, SIGNING_MS)
+
+  it('SDK.RENDER-4: runtimes beside a renderer', async () => {
+    const hoisting = hoistGenoa({ components: renderer(), runtimes: { wasm: canvas } } as never)
+
+    const failure = await hoisting.catch((error: unknown) => error)
+
+    expect(failure).toBeInstanceOf(TypeError)
+    expect((failure as Error).message).toBe('a renderer brings its own runtimes')
+  })
+
+  it('SDK.INIT-1: a hoist for rendering alone runs what a server read', async () => {
+    const server = await reading({ platforms: [WEB, 'wasm'] })
+    const sent = JSON.parse(JSON.stringify(await server.composition('pixels')))
+    const document = new JSDOM('<!doctype html><body></body>').window.document
+    const browser = await hoistGenoa({ runtimes: { wasm: canvas }, grants: { document } } as never) as any
+
+    const rendered = await browser.render(sent)
+
+    expect(rendered).toMatchObject({ ok: true, failures: [] })
+    expect(rendered.value.nodeName).toBe('CANVAS')
+  }, SIGNING_MS)
 })

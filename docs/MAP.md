@@ -34,7 +34,7 @@ flowchart LR
     SIGNING.J-3(["Revoke a key"])
     SIGNING.J-4(["Repair a damaged security policy"])
   end
-  subgraph doc3 ["Page webhooks"]
+  subgraph doc3 ["Composition webhooks"]
     WEBHOOKS.J-1(["Configure webhook delivery"])
     WEBHOOKS.J-2(["Resend or delete a failed delivery"])
   end
@@ -59,7 +59,7 @@ flowchart LR
   subgraph doc2 ["Agent access"]
     AGENT.J-1(["Connect to the MCP endpoint"])
     AGENT.J-2(["Build a component"])
-    AGENT.J-3(["Compose a page"])
+    AGENT.J-3(["Put a composition together"])
   end
   actor --- ACTIVITY.J-1 & AGENT.J-1 & AGENT.J-2 & AGENT.J-3
   click ACTIVITY.J-1 "architecture/activity.md"
@@ -88,18 +88,22 @@ flowchart LR
 flowchart LR
   actor["Author"]
   subgraph doc1 ["Consumer demos"]
-    DEMOS.J-2(["Preview a page in a demo"])
+    DEMOS.J-2(["Preview a composition in a demo"])
   end
   subgraph doc2 ["Liquid language adapter"]
     LIQUID.J-1(["Write a component as a template"])
   end
   subgraph doc3 ["Consumer SDK"]
-    SDK.J-2(["Preview a saved page"])
+    SDK.J-2(["Preview a saved composition"])
   end
-  actor --- DEMOS.J-2 & LIQUID.J-1 & SDK.J-2
+  subgraph doc4 ["WebAssembly target"]
+    WASM.J-1(["Write a component for wasm"])
+  end
+  actor --- DEMOS.J-2 & LIQUID.J-1 & SDK.J-2 & WASM.J-1
   click DEMOS.J-2 "architecture/demos.md"
   click LIQUID.J-1 "architecture/language-adapter-liquid.md"
   click SDK.J-2 "architecture/sdk.md"
+  click WASM.J-1 "architecture/wasm.md"
 ```
 
 ### Browser automation
@@ -119,21 +123,21 @@ flowchart LR
 ```mermaid
 flowchart LR
   actor["Consuming site"]
-  subgraph doc1 ["Components and pages"]
+  subgraph doc1 ["Components and compositions"]
     COMPONENTS.J-3(["Publish a component"])
-    COMPONENTS.J-6(["Build a page"])
-    COMPONENTS.J-9(["Preview a saved page"])
+    COMPONENTS.J-6(["Build a composition"])
+    COMPONENTS.J-9(["Preview a saved composition"])
   end
   subgraph doc2 ["Liquid language adapter"]
     LIQUID.J-1(["Write a component as a template"])
   end
   subgraph doc3 ["Consumer SDK"]
-    SDK.J-1(["Render a page"])
-    SDK.J-2(["Preview a saved page"])
+    SDK.J-1(["Render a composition"])
+    SDK.J-2(["Preview a saved composition"])
   end
-  subgraph doc4 ["Page webhooks"]
+  subgraph doc4 ["Composition webhooks"]
     WEBHOOKS.J-2(["Resend or delete a failed delivery"])
-    WEBHOOKS.J-3(["Receive a page event"])
+    WEBHOOKS.J-3(["Receive a composition event"])
   end
   actor --- COMPONENTS.J-3 & COMPONENTS.J-6 & COMPONENTS.J-9 & LIQUID.J-1 & SDK.J-1 & SDK.J-2 & WEBHOOKS.J-2 & WEBHOOKS.J-3
   click COMPONENTS.J-3 "architecture/components/README.md"
@@ -170,6 +174,18 @@ flowchart LR
   click GCP.J-2 "architecture/adapter-gcp/deployment.md"
 ```
 
+### Native program
+
+```mermaid
+flowchart LR
+  actor["Native program"]
+  subgraph doc1 ["WebAssembly target"]
+    WASM.J-2(["Run a composition without a browser"])
+  end
+  actor --- WASM.J-2
+  click WASM.J-2 "architecture/wasm.md"
+```
+
 ### Operator
 
 ```mermaid
@@ -189,7 +205,7 @@ flowchart LR
     CLI.J-7(["Let people in with passkeys (`passkeys.md` PASSKEYS.J-1, PASSKEYS.J-5)"])
   end
   subgraph doc3 ["Consumer demos"]
-    DEMOS.J-3(["Publish the demo pages"])
+    DEMOS.J-3(["Publish the demo compositions"])
     DEMOS.J-4(["Deploy the demos"])
   end
   subgraph doc4 ["Passkeys"]
@@ -247,17 +263,17 @@ flowchart LR
     COLLECTIONS.J-4(["Delete documents"])
     COLLECTIONS.J-5(["Reference documents or files"])
   end
-  subgraph doc4 ["Components and pages"]
+  subgraph doc4 ["Components and compositions"]
     COMPONENTS.J-1(["Describe a component"])
     COMPONENTS.J-2(["Code a dynamic component"])
     COMPONENTS.J-3(["Publish a component"])
     COMPONENTS.J-4(["Delete a component"])
-    COMPONENTS.J-5(["Compose a page"])
-    COMPONENTS.J-6(["Build a page"])
-    COMPONENTS.J-7(["Delete pages"])
-    COMPONENTS.J-8(["Set a page's webhooks"])
-    COMPONENTS.J-9(["Preview a saved page"])
-    COMPONENTS.J-10(["Organize a page's node tree"])
+    COMPONENTS.J-5(["Put a composition together"])
+    COMPONENTS.J-6(["Build a composition"])
+    COMPONENTS.J-7(["Delete compositions"])
+    COMPONENTS.J-8(["Set a composition's webhooks"])
+    COMPONENTS.J-9(["Preview a saved composition"])
+    COMPONENTS.J-10(["Organize a composition's node tree"])
   end
   subgraph doc5 ["Authentication contract"]
     CONTRACT.J-1(["Sign in"])
@@ -311,7 +327,7 @@ flowchart LR
     GCP.J-3(["Serve a request"])
   end
   subgraph doc2 ["Consumer demos"]
-    DEMOS.J-1(["See the demo page"])
+    DEMOS.J-1(["See the demo composition"])
   end
   actor --- GCP.J-3 & DEMOS.J-1
   click GCP.J-3 "architecture/adapter-gcp/deployment.md"
@@ -381,14 +397,14 @@ flowchart LR
 | AGENT.TOOL-5 · A component's source | unit, e2e | AGENT.J-2a | [architecture/agent-access.md](architecture/agent-access.md) |
 | AGENT.TOOL-6 · Publishing a component | unit, e2e | AGENT.J-2a | [architecture/agent-access.md](architecture/agent-access.md) |
 | AGENT.TOOL-7 · Deleting a component | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| AGENT.TOOL-8 · Reading pages | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
-| AGENT.TOOL-9 · Creating a page | unit, e2e | AGENT.J-3a | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-8 · Reading compositions | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-9 · Creating a composition | unit, e2e | AGENT.J-3a | [architecture/agent-access.md](architecture/agent-access.md) |
 | AGENT.TOOL-10 · Adding a node | unit, e2e | AGENT.J-3a | [architecture/agent-access.md](architecture/agent-access.md) |
 | AGENT.TOOL-11 · Setting values | unit, e2e | AGENT.J-3a, AGENT.J-3b | [architecture/agent-access.md](architecture/agent-access.md) |
 | AGENT.TOOL-12 · Moving a node | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
 | AGENT.TOOL-13 · Removing a node | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
 | AGENT.TOOL-14 · The preview URL | unit | COMPONENTS.J-9c | [architecture/agent-access.md](architecture/agent-access.md) |
-| AGENT.TOOL-15 · Building and deleting a page | unit, e2e | AGENT.J-3a | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-15 · Building and deleting a composition | unit, e2e | AGENT.J-3a | [architecture/agent-access.md](architecture/agent-access.md) |
 | AGENT.TOOL-16 · Edits are undoable | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
 | AGENT.TOOL-17 · Tool permissions | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
 | AGENT.TOOL-18 · Reading collections | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
@@ -404,6 +420,7 @@ flowchart LR
 | AGENT.TOOL-28 · Directories | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
 | AGENT.TOOL-29 · Collection and storage tool permissions | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
 | AGENT.TOOL-30 · The webhook URLs | unit | — | [architecture/agent-access.md](architecture/agent-access.md) |
+| AGENT.TOOL-31 · Targets of a component | unit, e2e | AGENT.J-2a | [architecture/agent-access.md](architecture/agent-access.md) |
 | AWS.DATABASE-1 · Descriptor | unit | — | [architecture/adapter-aws/database.md](architecture/adapter-aws/database.md) |
 | AWS.DATABASE-2 · Collections are tables | unit, contract | — | [architecture/adapter-aws/database.md](architecture/adapter-aws/database.md) |
 | AWS.DATABASE-3 · Values | unit, contract | — | [architecture/adapter-aws/database.md](architecture/adapter-aws/database.md) |
@@ -539,7 +556,7 @@ flowchart LR
 | COMPONENTS.CATALOG-7 · Reading the catalog | unit, e2e | COMPONENTS.J-1a | [architecture/components/catalog.md](architecture/components/catalog.md) |
 | COMPONENTS.CATALOG-8 · Saving a header | unit, e2e | COMPONENTS.J-1a, COMPONENTS.J-1b, COMPONENTS.J-1c, COMPONENTS.J-1d, COMPONENTS.J-3d | [architecture/components/catalog.md](architecture/components/catalog.md) |
 | COMPONENTS.CATALOG-9 · Deleting a component | unit, e2e | COMPONENTS.J-4a, COMPONENTS.J-4b, COMPONENTS.J-4c | [architecture/components/catalog.md](architecture/components/catalog.md) |
-| COMPONENTS.CATALOG-10 · The pages that pin a component | unit, e2e | COMPONENTS.J-4b | [architecture/components/catalog.md](architecture/components/catalog.md) |
+| COMPONENTS.CATALOG-10 · The compositions that pin a component | unit, e2e | COMPONENTS.J-4b | [architecture/components/catalog.md](architecture/components/catalog.md) |
 | COMPONENTS.CATALOG-11 · Component permissions | unit | — | [architecture/components/catalog.md](architecture/components/catalog.md) |
 | COMPONENTS.CATALOG-13 · Document reference attributes | unit | COMPONENTS.J-1c, COMPONENTS.J-5d | [architecture/components/catalog.md](architecture/components/catalog.md) |
 | COMPONENTS.CATALOG-14 · Choosing the accepted collections | unit, e2e | COMPONENTS.J-1c | [architecture/components/catalog.md](architecture/components/catalog.md) |
@@ -547,36 +564,43 @@ flowchart LR
 | COMPONENTS.CATALOG-16 · A component identifier is one name | unit | — | [architecture/components/catalog.md](architecture/components/catalog.md) |
 | COMPONENTS.CODE-1 · A source definition | unit | COMPONENTS.J-1a | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.CODE-2 · Opening a component's source | unit, e2e | COMPONENTS.J-2a | [architecture/components/publication.md](architecture/components/publication.md) |
-| COMPONENTS.CODE-3 · The signature preview | unit, e2e | COMPONENTS.J-2a, LIQUID.J-1a | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.CODE-3 · The signature preview | unit, e2e | COMPONENTS.J-2a, COMPONENTS.J-2d, LIQUID.J-1a | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.CODE-4 · Saving a body | unit, e2e | COMPONENTS.J-2a | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.CODE-5 · Leaving with unsaved changes | e2e | COMPONENTS.J-2b | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.CODE-6 · A component's language | unit, e2e | COMPONENTS.J-1a, LIQUID.J-1a | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.CODE-7 · A component's targets | unit, e2e | COMPONENTS.J-2d, WASM.J-1a | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.CODE-8 · Components from before targets | unit | — | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.CODE-9 · A body stays inside its function | unit | — | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.CODE-10 · What the limits count | unit | — | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.CODE-11 · Names a component for the web may use | unit | — | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.CODE-12 · What a component may not reach or change | unit | — | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.COMPOSITION-1 · A composition entry | unit | — | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.COMPOSITION-2 · Creating a composition | unit, e2e | COMPONENTS.J-5a | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.COMPOSITION-3 · Opening a composition | unit, e2e | COMPONENTS.J-5a, COMPONENTS.J-5b, COMPONENTS.J-5e, COMPONENTS.J-9a | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.COMPOSITION-4 · Editing a node | unit, e2e | COMPONENTS.J-5b, COMPONENTS.J-5d, COMPONENTS.J-5e | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.COMPOSITION-5 · Adding a child node | unit, e2e | COMPONENTS.J-5b | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.COMPOSITION-6 · The preview URL and files | unit, e2e | COMPONENTS.J-5b, COMPONENTS.J-9c | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.COMPOSITION-7 · Undoing and redoing a composition | unit, e2e | COMPONENTS.J-5c | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.COMPOSITION-8 · Deleting compositions | unit, e2e | COMPONENTS.J-7a | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.COMPOSITION-9 · Compositions and the components they use | unit, e2e | COMPONENTS.J-6a | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.COMPOSITION-10 · Composition permissions | unit | COMPONENTS.J-9a | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.COMPOSITION-11 · Composition names | unit | — | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.COMPOSITION-12 · Editing a link | unit | — | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.COMPOSITION-13 · Opening a composition reads each object once | unit | — | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.COMPOSITION-14 · Saving document references | unit, e2e | COMPONENTS.J-5d, COMPONENTS.J-10a | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.COMPOSITION-15 · Reading the referenced documents | unit | COMPONENTS.J-5d | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.COMPOSITION-16 · Picking documents | unit, e2e | COMPONENTS.J-5d | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.COMPOSITION-17 · The referenced documents in the node editor | unit, e2e | COMPONENTS.J-5d | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.COMPOSITION-18 · A composition's webhook URLs | unit, e2e | COMPONENTS.J-8a, COMPONENTS.J-8b | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.COMPOSITION-19 · Composition editor remote commands and unified working draft | unit, e2e | COMPONENTS.J-5b, COMPONENTS.J-5e, COMPONENTS.J-10a | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.COMPOSITION-20 · Unsaved changes guard, keyboard shortcuts, and build status | unit, e2e | COMPONENTS.J-5e, COMPONENTS.J-10a | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.COMPOSITION-21 · Moving, duplicating, and pasting nodes | unit, e2e | COMPONENTS.J-10a | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.COMPOSITION-22 · Ordered list editing parity | unit | — | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.COMPOSITION-23 · Composition tree outline, breadcrumbs, and node summaries | unit, e2e | COMPONENTS.J-10a | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.COMPOSITION-24 · Editing a markdown attribute | unit | — | [architecture/components/compositions.md](architecture/components/compositions.md) |
+| COMPONENTS.COMPOSITION-25 · Which component fits under which | unit, e2e | COMPONENTS.J-5f | [architecture/components/compositions.md](architecture/components/compositions.md) |
 | COMPONENTS.HISTORY-1 · Undo and redo | unit, e2e | COMPONENTS.J-1b, COMPONENTS.J-2a, COMPONENTS.J-5b, COMPONENTS.J-5c | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.HISTORY-2 · Saves are conditional | unit, e2e | COMPONENTS.J-1a, COMPONENTS.J-1d, COMPONENTS.J-2a, COMPONENTS.J-2c, COMPONENTS.J-5b, COMPONENTS.J-5e, COMPONENTS.J-10a | [architecture/components/publication.md](architecture/components/publication.md) |
-| COMPONENTS.PAGE-1 · A page entry | unit | — | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-2 · Creating a page | unit, e2e | COMPONENTS.J-5a | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-3 · Opening a page | unit, e2e | COMPONENTS.J-5a, COMPONENTS.J-5b, COMPONENTS.J-5e, COMPONENTS.J-9a | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-4 · Editing a node | unit, e2e | COMPONENTS.J-5b, COMPONENTS.J-5d, COMPONENTS.J-5e | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-5 · Adding a child node | unit, e2e | COMPONENTS.J-5b | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-6 · The preview URL and files | unit, e2e | COMPONENTS.J-5b, COMPONENTS.J-9c | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-7 · Undoing and redoing a page | unit, e2e | COMPONENTS.J-5c | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-8 · Deleting pages | unit, e2e | COMPONENTS.J-7a | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-9 · Pages and the components they use | unit, e2e | COMPONENTS.J-6a | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-10 · Page permissions | unit | COMPONENTS.J-9a | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-11 · Page names | unit | — | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-12 · Editing a link | unit | — | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-13 · Opening a page reads each object once | unit | — | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-14 · Saving document references | unit, e2e | COMPONENTS.J-5d, COMPONENTS.J-10a | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-15 · Reading the referenced documents | unit | COMPONENTS.J-5d | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-16 · Picking documents | unit, e2e | COMPONENTS.J-5d | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-17 · The referenced documents in the node editor | unit, e2e | COMPONENTS.J-5d | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-18 · A page's webhook URLs | unit, e2e | COMPONENTS.J-8a, COMPONENTS.J-8b | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-19 · Page editor remote commands and unified working draft | unit, e2e | COMPONENTS.J-5b, COMPONENTS.J-5e, COMPONENTS.J-10a | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-20 · Unsaved changes guard, keyboard shortcuts, and build status | unit, e2e | COMPONENTS.J-5e, COMPONENTS.J-10a | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-21 · Moving, duplicating, and pasting nodes | unit, e2e | COMPONENTS.J-10a | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-22 · Ordered list editing parity | unit | — | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-23 · Page tree outline, breadcrumbs, and node summaries | unit, e2e | COMPONENTS.J-10a | [architecture/components/pages.md](architecture/components/pages.md) |
-| COMPONENTS.PAGE-24 · Editing a markdown attribute | unit | — | [architecture/components/pages.md](architecture/components/pages.md) |
 | COMPONENTS.PREVIEW-1 · The preview grant | unit, e2e | COMPONENTS.J-9a, COMPONENTS.J-9b | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
 | COMPONENTS.PREVIEW-2 · The preview frame | unit, e2e | COMPONENTS.J-9a, COMPONENTS.J-9c | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
 | COMPONENTS.PREVIEW-3 · Sending drafts | unit, e2e | COMPONENTS.J-9a, COMPONENTS.J-9b | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
@@ -589,11 +613,13 @@ flowchart LR
 | COMPONENTS.PUBLICATION-5 · Writing a publication | unit, e2e | COMPONENTS.J-3a, COMPONENTS.J-3c, COMPONENTS.J-3d | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.PUBLICATION-6 · What publishing answers | unit, e2e | COMPONENTS.J-3a, COMPONENTS.J-3b, COMPONENTS.J-3c, COMPONENTS.J-3d | [architecture/components/publication.md](architecture/components/publication.md) |
 | COMPONENTS.PUBLICATION-7 · Composable components | unit, e2e | COMPONENTS.J-5a | [architecture/components/publication.md](architecture/components/publication.md) |
-| COMPONENTS.TREE-1 · Building a page | unit, e2e | AGENT.J-3a, COMPONENTS.J-6a, COMPONENTS.J-6b, COMPONENTS.J-6c | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
+| COMPONENTS.PUBLICATION-8 · Publishing every target | unit, e2e | COMPONENTS.J-2d | [architecture/components/publication.md](architecture/components/publication.md) |
+| COMPONENTS.TREE-1 · Building a composition | unit, e2e | AGENT.J-3a, COMPONENTS.J-6a, COMPONENTS.J-6b, COMPONENTS.J-6c | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
 | COMPONENTS.TREE-2 · A node of the tree | unit, e2e | COMPONENTS.J-6a | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
 | COMPONENTS.TREE-3 · Values in the tree | unit | — | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
 | COMPONENTS.TREE-5 · Document references in the tree | unit, e2e | COMPONENTS.J-5d | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
-| COMPONENTS.TREE-6 · Building tells the page's webhooks | unit, e2e | COMPONENTS.J-6b, COMPONENTS.J-6c | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
+| COMPONENTS.TREE-6 · Building tells the composition's webhooks | unit, e2e | COMPONENTS.J-6b, COMPONENTS.J-6c | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
+| COMPONENTS.TREE-7 · Building checks that components fit | unit, e2e | COMPONENTS.J-5f | [architecture/components/build-and-preview.md](architecture/components/build-and-preview.md) |
 | CONFIG.FILE-1 · Where the config is | unit | — | [architecture/configuration.md](architecture/configuration.md) |
 | CONFIG.FILE-2 · Evaluating the config | unit | — | [architecture/configuration.md](architecture/configuration.md) |
 | CONFIG.FILE-3 · The config's shape | unit | — | [architecture/configuration.md](architecture/configuration.md) |
@@ -649,6 +675,8 @@ flowchart LR
 | CONTRACT.DATABASE-11 · A query the store cannot serve | unit | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
 | CONTRACT.DATABASE-12 · Errors | unit | — | [architecture/contracts/database.md](architecture/contracts/database.md) |
 | CONTRACT.DATABASE-13 · Searching text | unit, conformance, contract | COLLECTIONS.J-1b | [architecture/contracts/database.md](architecture/contracts/database.md) |
+| CONTRACT.LANGUAGE-1 · The language adapter | unit | — | [architecture/contracts/language.md](architecture/contracts/language.md) |
+| CONTRACT.LANGUAGE-2 · Whether a build is bound to its platform | unit | — | [architecture/contracts/language.md](architecture/contracts/language.md) |
 | CONTRACT.LOGGING-1 · The types that cross the contract | unit | — | [architecture/contracts/logging.md](architecture/contracts/logging.md) |
 | CONTRACT.LOGGING-2 · Writing a record | unit, contract, conformance | ACTIVITY.J-1a | [architecture/contracts/logging.md](architecture/contracts/logging.md) |
 | CONTRACT.LOGGING-3 · A failed write | unit | ACTIVITY.J-1c | [architecture/contracts/logging.md](architecture/contracts/logging.md) |
@@ -692,8 +720,9 @@ flowchart LR
 | DEMOS.ARTIFACT-1 · Only published documents leave the bucket | unit | DEMOS.J-1a | [architecture/demos.md](architecture/demos.md) |
 | DEMOS.ARTIFACT-2 · What a published path answers | unit | DEMOS.J-1a, DEMOS.J-1b | [architecture/demos.md](architecture/demos.md) |
 | DEMOS.ARTIFACT-3 · The identity that reads the bucket | unit | — | [architecture/demos.md](architecture/demos.md) |
-| DEMOS.CONTENT-1 · The small pages | e2e | DEMOS.J-3a | [architecture/demos.md](architecture/demos.md) |
+| DEMOS.CONTENT-1 · The small compositions | e2e | DEMOS.J-3a | [architecture/demos.md](architecture/demos.md) |
 | DEMOS.CONTENT-2 · The voyage site | e2e | DEMOS.J-3a | [architecture/demos.md](architecture/demos.md) |
+| DEMOS.CONTENT-3 · The game | e2e | DEMOS.J-3a | [architecture/demos.md](architecture/demos.md) |
 | DEMOS.DEPLOYMENT-1 · Four sites and two functions | e2e | DEMOS.J-1a, DEMOS.J-1b | [architecture/demos.md](architecture/demos.md) |
 | DEMOS.DEPLOYMENT-2 · No deployed demo holds a credential | e2e | DEMOS.J-4a | [architecture/demos.md](architecture/demos.md) |
 | DEMOS.DEPLOYMENT-3 · Building the deployment | integration | DEMOS.J-4a | [architecture/demos.md](architecture/demos.md) |
@@ -857,10 +886,10 @@ flowchart LR
 | PASSKEYS.KEY-14 · Resetting | unit, e2e | PASSKEYS.J-5a | [architecture/passkeys.md](architecture/passkeys.md) |
 | PASSKEYS.KEY-15 · Root rotation | unit | — | [architecture/passkeys.md](architecture/passkeys.md) |
 | SDK.FRAMEWORK-1 · Registering a framework's components | unit | SDK.J-1d | [architecture/sdk.md](architecture/sdk.md) |
-| SDK.FRAMEWORK-2 · `<GenoaPage>` and `<Children>` | unit | SDK.J-1d, SDK.J-2a | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.FRAMEWORK-2 · `<GenoaComposition>` and `<Children>` | unit | SDK.J-1d, SDK.J-2a | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.INIT-1 · Hoisting the SDK | unit | SDK.J-1a, SDK.J-1b, SDK.J-1c, SDK.J-2a, SDK.J-2d | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.INIT-2 · Grants to components written in the CMS | unit | SDK.J-1a | [architecture/sdk.md](architecture/sdk.md) |
-| SDK.PREVIEW-1 · A signed page draft | unit | COMPONENTS.J-9a, SDK.J-2a, SDK.J-2b, SDK.J-2c | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.PREVIEW-1 · A signed composition draft | unit | COMPONENTS.J-9a, SDK.J-2a, SDK.J-2b, SDK.J-2c | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.PREVIEW-2 · The preview channel | unit | COMPONENTS.J-9a, SDK.J-2a, SDK.J-2b, SDK.J-2c, SDK.J-2d | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.PREVIEW-3 · Showing a draft | unit | COMPONENTS.J-9a, COMPONENTS.J-9b, SDK.J-2a, SDK.J-2b, SDK.J-2c | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.PREVIEW-4 · Delegated preview grant | unit | COMPONENTS.J-9a, SDK.J-2a, SDK.J-2b, SDK.J-2c | [architecture/sdk.md](architecture/sdk.md) |
@@ -869,16 +898,19 @@ flowchart LR
 | SDK.PUBLICATION-1 · Reading a publication | unit | SDK.J-1a | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.PUBLICATION-2 · A publication's parameters | unit | SDK.J-1a | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.READ-1 · Reading documents | unit | SDK.J-1e | [architecture/sdk.md](architecture/sdk.md) |
-| SDK.READ-2 · Reading a page tree | unit | SDK.J-1a, SDK.J-1e, SDK.J-1f | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.READ-2 · Reading a composition tree | unit | SDK.J-1a, SDK.J-1e, SDK.J-1f | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.READ-3 · References in a tree | unit | SDK.J-1b | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.READ-4 · A long-lived verifier re-reads the key manifest | unit | SDK.J-1f | [architecture/sdk.md](architecture/sdk.md) |
-| SDK.RENDER-1 · Rendering a page | unit | SDK.J-1a, SDK.J-1b, SDK.J-1c | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.RENDER-1 · Rendering a composition | unit | SDK.J-1a, SDK.J-1b, SDK.J-1c | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.RENDER-2 · Running a dynamic component | unit | LIQUID.J-1a, SDK.J-1a, SDK.J-1c | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.RENDER-3 · The renderer contract | unit | SDK.J-1d | [architecture/sdk.md](architecture/sdk.md) |
-| SDK.RESOLVE-1 · Resolving a page | unit | SDK.J-1a, SDK.J-1b, SDK.J-1c, SDK.J-2a | [architecture/sdk.md](architecture/sdk.md) |
-| SDK.RESOLVE-2 · The prebuilt components a page needs | unit | — | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.RENDER-4 · Other runtimes | unit | SDK.J-1g | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.RENDER-5 · Running a WebAssembly build | integration | SDK.J-1g | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.RESOLVE-1 · Resolving a composition | unit | SDK.J-1a, SDK.J-1b, SDK.J-1c, SDK.J-2a | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.RESOLVE-2 · The prebuilt components a composition needs | unit | — | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.RESOLVE-3 · Resolving documents | unit | SDK.J-1b | [architecture/sdk.md](architecture/sdk.md) |
-| SDK.RESOLVE-4 · Reading a page by name | unit | SDK.J-1a, SDK.J-1b, SDK.J-1c, SDK.J-1e, SDK.J-1f | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.RESOLVE-4 · Reading a composition by name | unit | SDK.J-1a, SDK.J-1b, SDK.J-1c, SDK.J-1e, SDK.J-1f | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.RESOLVE-5 · Which build a node gets | unit | SDK.J-1g | [architecture/sdk.md](architecture/sdk.md) |
 | SECRETS.DEVSTORE-1 · Its descriptor | unit | — | [architecture/secrets.md](architecture/secrets.md) |
 | SECRETS.DEVSTORE-2 · It needs the project | unit | — | [architecture/secrets.md](architecture/secrets.md) |
 | SECRETS.DEVSTORE-3 · Its file | unit | — | [architecture/secrets.md](architecture/secrets.md) |
@@ -922,7 +954,7 @@ flowchart LR
 | SIGNING.VERIFY-1 · Resolving a key | unit | — | [architecture/signing.md](architecture/signing.md) |
 | SIGNING.VERIFY-2 · The consumer's mark | unit | — | [architecture/signing.md](architecture/signing.md) |
 | SIGNING.VERIFY-3 · The SDK reads the manifest by SIGNING.REGISTRY-1 | unit | — | [architecture/signing.md](architecture/signing.md) |
-| SIGNING.VERIFY-4 · Verifying a page event | unit | WEBHOOKS.J-3a, WEBHOOKS.J-3b | [architecture/signing.md](architecture/signing.md) |
+| SIGNING.VERIFY-4 · Verifying a composition event | unit | WEBHOOKS.J-3a, WEBHOOKS.J-3b | [architecture/signing.md](architecture/signing.md) |
 | STORAGE.BROWSER-1 · Pages | e2e | STORAGE.J-1a | [architecture/storage.md](architecture/storage.md) |
 | STORAGE.BROWSER-2 · A directory in the path | e2e | STORAGE.J-1a | [architecture/storage.md](architecture/storage.md) |
 | STORAGE.BROWSER-3 · A directory | e2e | STORAGE.J-1a | [architecture/storage.md](architecture/storage.md) |
@@ -946,11 +978,22 @@ flowchart LR
 | STORAGE.BUCKET-5 · The CMS's state is read-only for users | unit, e2e | STORAGE.J-2h | [architecture/storage.md](architecture/storage.md) |
 | STORAGE.BUCKET-6 · Objects read as text are decoded whole | unit | — | [architecture/storage.md](architecture/storage.md) |
 | STORAGE.BUCKET-7 · Signing one object's URL | unit | — | [architecture/storage.md](architecture/storage.md) |
+| WASM.CONSUMER-1 · Running a composition natively | e2e | WASM.J-2a | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.CONSUMER-2 · The game | e2e | WASM.J-2a, WASM.J-2b | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.CONSUMER-3 · Starting the game | e2e | WASM.J-2a, WASM.J-2b | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.MODULE-1 · Calling a module | integration | WASM.J-2a | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.MODULE-2 · How values are written | integration | WASM.J-2a | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.MODULE-3 · Limits and faults | integration | WASM.J-1a, WASM.J-2b | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.MODULE-4 · A module reaches nothing | integration | WASM.J-1a | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.MODULE-5 · What a module counts | integration | — | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.SOURCE-1 · The signature of a body | integration, e2e | WASM.J-1a | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.SOURCE-2 · What a body may use | integration, e2e | WASM.J-1a | [architecture/wasm.md](architecture/wasm.md) |
+| WASM.SOURCE-3 · What the adapter refuses itself | integration | WASM.J-1a | [architecture/wasm.md](architecture/wasm.md) |
 | WEBHOOKS.DELIVERY-1 · Delivering an event | unit, e2e | COMPONENTS.J-6b, COMPONENTS.J-6c, WEBHOOKS.J-2a, WEBHOOKS.J-2b, WEBHOOKS.J-2c | [architecture/webhooks.md](architecture/webhooks.md) |
 | WEBHOOKS.DELIVERY-2 · The delivery record | unit | COMPONENTS.J-6b, COMPONENTS.J-6c | [architecture/webhooks.md](architecture/webhooks.md) |
 | WEBHOOKS.DELIVERY-3 · Resending | unit, e2e | WEBHOOKS.J-2a, WEBHOOKS.J-2b, WEBHOOKS.J-2c | [architecture/webhooks.md](architecture/webhooks.md) |
 | WEBHOOKS.DELIVERY-4 · Deleting a failed delivery | unit, e2e | WEBHOOKS.J-2c | [architecture/webhooks.md](architecture/webhooks.md) |
-| WEBHOOKS.EVENT-1 · A page event | unit, e2e | COMPONENTS.J-6b, WEBHOOKS.J-2a | [architecture/webhooks.md](architecture/webhooks.md) |
+| WEBHOOKS.EVENT-1 · A composition event | unit, e2e | COMPONENTS.J-6b, WEBHOOKS.J-2a | [architecture/webhooks.md](architecture/webhooks.md) |
 | WEBHOOKS.EVENT-2 · The tree digest | unit | WEBHOOKS.J-3a | [architecture/webhooks.md](architecture/webhooks.md) |
 | WEBHOOKS.EVENT-3 · The request | unit, e2e | COMPONENTS.J-6b | [architecture/webhooks.md](architecture/webhooks.md) |
 | WEBHOOKS.SETTINGS-1 · The delivery settings | unit | — | [architecture/webhooks.md](architecture/webhooks.md) |
@@ -980,9 +1023,11 @@ flowchart LR
 | ACCESS.RESOLUTION-3 · Every request is resolved | required | wanted | wanted |  |  | [architecture/authorization.md](architecture/authorization.md) |
 | BUILD.RUN-3 · No provider while SvelteKit analyses the build | unverified |  |  |  |  | [architecture/build.md](architecture/build.md) |
 | CONFIG.FILE-3 · The config's shape | unverified |  |  |  |  | [architecture/configuration.md](architecture/configuration.md) |
+| CONTRACT.LANGUAGE-1 · The language adapter | required |  |  |  | wanted | [architecture/contracts/language.md](architecture/contracts/language.md) |
+| CONTRACT.LANGUAGE-2 · Whether a build is bound to its platform | required |  |  |  | wanted | [architecture/contracts/language.md](architecture/contracts/language.md) |
 | CONTRACT.SIGNIN-10 · The counter objects | required | wanted |  |  |  | [architecture/contracts/authentication.md](architecture/contracts/authentication.md) |
 | DEMOS.ARTIFACT-3 · The identity that reads the bucket | unverified |  |  |  |  | [architecture/demos.md](architecture/demos.md) |
-| DEMOS.CONTENT-1 · The small pages |  |  | unverified |  |  | [architecture/demos.md](architecture/demos.md) |
+| DEMOS.CONTENT-1 · The small compositions |  |  | unverified |  |  | [architecture/demos.md](architecture/demos.md) |
 | DEMOS.CONTENT-2 · The voyage site |  |  | unverified |  |  | [architecture/demos.md](architecture/demos.md) |
 | DEMOS.DEPLOYMENT-1 · Four sites and two functions |  |  | unverified |  |  | [architecture/demos.md](architecture/demos.md) |
 | DEMOS.DEPLOYMENT-2 · No deployed demo holds a credential |  |  | unverified |  |  | [architecture/demos.md](architecture/demos.md) |
@@ -994,7 +1039,7 @@ flowchart LR
 | DEMOS.SITE-4 · Previewing a draft |  |  | unverified |  |  | [architecture/demos.md](architecture/demos.md) |
 | DEMOS.SITE-5 · The SvelteKit site renders twice |  |  | unverified |  |  | [architecture/demos.md](architecture/demos.md) |
 | GCP.DEPLOYMENT-10 · Create or update | required |  | wanted | required |  | [architecture/adapter-gcp/deployment.md](architecture/adapter-gcp/deployment.md) |
-| SDK.PREVIEW-1 · A signed page draft | required |  | wanted |  |  | [architecture/sdk.md](architecture/sdk.md) |
+| SDK.PREVIEW-1 · A signed composition draft | required |  | wanted |  |  | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.PREVIEW-2 · The preview channel | required |  | wanted |  |  | [architecture/sdk.md](architecture/sdk.md) |
 | SDK.PREVIEW-3 · Showing a draft | required |  | wanted |  |  | [architecture/sdk.md](architecture/sdk.md) |
 
@@ -1007,9 +1052,9 @@ flowchart LR
   doc3["Authorization in core"]
   doc4["Command-line interface"]
   doc5["Collections"]
-  doc6["Building and previewing a page"]
+  doc6["Building and previewing a composition"]
   doc7["Component catalog"]
-  doc8["Pages and the page editor"]
+  doc8["Compositions and the composition editor"]
   doc9["Component code and publication"]
   doc10["Authentication contract"]
   doc11["Database contract"]
@@ -1019,7 +1064,8 @@ flowchart LR
   doc15["Consumer SDK"]
   doc16["Signing in core"]
   doc17["Storage in core"]
-  doc18["Page webhooks"]
+  doc18["WebAssembly target"]
+  doc19["Composition webhooks"]
   doc1 ---|ACTIVITY.J-1a, ACTIVITY.J-1c| doc12
   doc2 ---|AGENT.J-3a, COMPONENTS.J-9c| doc6
   doc2 ---|AGENT.J-2a| doc7
@@ -1030,9 +1076,9 @@ flowchart LR
   doc5 ---|COLLECTIONS.J-1b| doc11
   doc5 ---|STORAGE.J-3a| doc17
   doc6 ---|COMPONENTS.J-5d| doc7
-  doc6 ---|COMPONENTS.J-5d, COMPONENTS.J-6a, COMPONENTS.J-9a, COMPONENTS.J-9c| doc8
+  doc6 ---|COMPONENTS.J-5d, COMPONENTS.J-5f, COMPONENTS.J-6a, COMPONENTS.J-9a, COMPONENTS.J-9c| doc8
   doc6 ---|COMPONENTS.J-9a, COMPONENTS.J-9b| doc15
-  doc6 ---|COMPONENTS.J-6b, COMPONENTS.J-6c| doc18
+  doc6 ---|COMPONENTS.J-6b, COMPONENTS.J-6c| doc19
   doc7 ---|COMPONENTS.J-5d| doc8
   doc7 ---|AGENT.J-2a, COMPONENTS.J-1a, COMPONENTS.J-1b, COMPONENTS.J-1d, COMPONENTS.J-3d| doc9
   doc8 ---|COMPONENTS.J-5a, COMPONENTS.J-5b, COMPONENTS.J-5c, COMPONENTS.J-5e, COMPONENTS.J-10a| doc9
@@ -1040,9 +1086,10 @@ flowchart LR
   doc8 ---|COMPONENTS.J-8b| doc16
   doc9 ---|LIQUID.J-1a, LIQUID.J-1b| doc13
   doc9 ---|LIQUID.J-1a| doc15
+  doc9 ---|WASM.J-1a| doc18
   doc10 ---|CONTRACT.J-1i| doc14
   doc13 ---|LIQUID.J-1a| doc15
-  doc16 ---|WEBHOOKS.J-3a, WEBHOOKS.J-3b| doc18
+  doc16 ---|WEBHOOKS.J-3a, WEBHOOKS.J-3b| doc19
   click doc1 "architecture/activity.md"
   click doc2 "architecture/agent-access.md"
   click doc3 "architecture/authorization.md"
@@ -1050,7 +1097,7 @@ flowchart LR
   click doc5 "architecture/collections.md"
   click doc6 "architecture/components/build-and-preview.md"
   click doc7 "architecture/components/catalog.md"
-  click doc8 "architecture/components/pages.md"
+  click doc8 "architecture/components/compositions.md"
   click doc9 "architecture/components/publication.md"
   click doc10 "architecture/contracts/authentication.md"
   click doc11 "architecture/contracts/database.md"
@@ -1060,5 +1107,6 @@ flowchart LR
   click doc15 "architecture/sdk.md"
   click doc16 "architecture/signing.md"
   click doc17 "architecture/storage.md"
-  click doc18 "architecture/webhooks.md"
+  click doc18 "architecture/wasm.md"
+  click doc19 "architecture/webhooks.md"
 ```

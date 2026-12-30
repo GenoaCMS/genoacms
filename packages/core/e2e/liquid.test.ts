@@ -111,14 +111,14 @@ async function publishedObjects (uid: string): Promise<string[]> {
   return [...files.map(file => file.name), ...directories.map(directory => directory.name)]
 }
 
-async function createPage (page: Page, name: string, component: string): Promise<void> {
-  await visit(page, '/components/pages')
-  await button(page, 'Create page').click()
-  const dialog = page.getByRole('dialog', { name: 'Create a new page' })
+async function createComposition (page: Page, name: string, component: string): Promise<void> {
+  await visit(page, '/components/compositions')
+  await button(page, 'Create composition').click()
+  const dialog = page.getByRole('dialog', { name: 'Create a new composition' })
   await dialog.getByLabel('Name:').fill(name)
   await dialog.getByLabel('Component:').selectOption({ label: component })
   await dialog.getByRole('button', { name: 'Create', exact: true }).click()
-  await page.waitForURL(url => url.pathname.startsWith(`/components/pages/${name}/`), { timeout: SLOW_MS })
+  await page.waitForURL(url => url.pathname.startsWith(`/components/compositions/${name}/`), { timeout: SLOW_MS })
 }
 
 async function nest (page: Page, component: string): Promise<void> {
@@ -134,9 +134,9 @@ async function pressAndWait (page: Page, name: string, outcome: string): Promise
   await shown(page.getByText(outcome, { exact: true }))
 }
 
-async function composePage (page: Page, name: string, root: string, child: string, value: string): Promise<void> {
-  await createPage(page, name, root)
-  await visit(page, `/components/pages/${name}`)
+async function composeComposition (page: Page, name: string, root: string, child: string, value: string): Promise<void> {
+  await createComposition(page, name, root)
+  await visit(page, `/components/compositions/${name}`)
   await shown(page.getByRole('heading', { name }))
   await nest(page, child)
   await page.locator('.card').filter({ hasText: VALUE }).getByRole('textbox').fill(value)
@@ -198,7 +198,7 @@ describe.skipIf(!enabled).sequential('Liquid templates through the running serve
     const { page } = session
     const panelName = `E2ELiquidPanel${run}`
     const childName = `E2ELiquidChild${run}`
-    const pageName = `e2e-${run}-liquid`
+    const compositionName = `e2e-${run}-liquid`
 
     const child = await registerTemplate(page, childName)
     await publishedTemplate(page, child, CHILD_TEMPLATE)
@@ -213,9 +213,9 @@ describe.skipIf(!enabled).sequential('Liquid templates through the running serve
     await shown(page.getByText(`@param {nodes} ${SLOT}`))
 
     await publishedTemplate(page, panel, PANEL_TEMPLATE)
-    await composePage(page, pageName, panelName, childName, MARKUP_VALUE)
+    await composeComposition(page, compositionName, panelName, childName, MARKUP_VALUE)
 
-    await visitSite(pageName, async visitor => {
+    await visitSite(compositionName, async visitor => {
       const section = visitor.locator('#page > section')
       await shown(section)
       expect(await section.locator('h1').textContent()).toBe(MARKUP_VALUE)

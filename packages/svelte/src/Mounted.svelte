@@ -1,18 +1,17 @@
 <script lang="ts">
-  import type { ResolvedPrebuiltNode } from '@genoacms/sdk'
   import { provideView, type SvelteComponent, type SvelteView } from './context.js'
 
   interface Props {
     component: SvelteComponent
-    node: ResolvedPrebuiltNode
+    given: object
     view: SvelteView
     onerror: (error: unknown) => void
   }
 
-  let { component: Shown, node, view, onerror }: Props = $props()
+  let { component: Shown, given, view, onerror }: Props = $props()
   provideView(() => view)
 </script>
 
 <svelte:boundary {onerror}>
-  <Shown {...node.values} />
+  <Shown {...given} />
 </svelte:boundary>

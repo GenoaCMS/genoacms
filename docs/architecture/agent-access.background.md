@@ -38,7 +38,7 @@ take effect at the next call.
 ### D-4
 
 **Tools are made for an agent, not copied from the forms (TOOL-2 to TOOL-16).** A component's
-attributes are an ordered list from which core derives `attributes` and `attributeOrder`. A page is
+attributes are an ordered list from which core derives `attributes` and `attributeOrder`. A composition is
 changed one node at a time, by a tool per kind of change, each naming the permission of what it
 alters.
 *Why:* the forms send whole objects the browser assembled (COMPONENTS.F-5, COMPONENTS.F-6). An agent assembling a node or
@@ -59,7 +59,7 @@ taken from the agent.
 
 **Every save is conditional on the version it was read at (TOOL-1).** Read tools return the
 storage version of the object; write tools require it back and write with `ifVersion`.
-*Why:* an agent and a person editing one page would otherwise overwrite each other silently, and
+*Why:* an agent and a person editing one composition would otherwise overwrite each other silently, and
 the later save's undo step would be computed against a state its author never saw (COMPONENTS.F-11). The
 storage contract already offers conditional writes (`contracts/storage.md` CONTRACT.STORAGE-6).
 *Cost:* an agent has to read again and retry after a conflict, and the screens have to carry a
@@ -135,7 +135,7 @@ that is down can get the same hint, because the database contract has no error f
 | U-16 | 2026-10-28: `move_object` and `move_directory` refuse an existing destination with `storage/exists` unless given `overwrite: true`, as `upload_object` does; a directory is never moved into itself (F-2). | TOOL-27, TOOL-28 |
 | U-17 | 2026-11-20, RFC-0047: creating an agent with roles, changing its roles, and issuing a new token to an agent holding roles also need `config:roles:manage`, as for accounts (`authorization.md` ACCESS.U-13). U-6 still holds for an agent with no roles. | ACCOUNT-3 |
 | U-18 | 2026-11-21, RFC-0047. An agent's roles are refused when a name repeats, with `user/duplicate-roles` as an account's are, so a stored list of roles is a set (F-5). | ACCOUNT-3 |
-| U-19 | 2026-12-13, RFC-0065. An agent sets a page's webhook URLs with `set_webhook_urls`, as a person does on the node editor and with the same permission, `pages:publish` (`components/` COMPONENTS.PAGE-18); `get_page` shows them only to an agent holding it (COMPONENTS.D-28). `config:webhooks:manage` is beyond an agent's ceiling. | TOOL-8, TOOL-17, TOOL-30, ACCOUNT-5 |
+| U-19 | 2026-12-13, RFC-0065. An agent sets a page's webhook URLs with `set_webhook_urls`, as a person does on the node editor and with the same permission, `pages:publish` (`components/` COMPONENTS.COMPOSITION-18); `get_page` shows them only to an agent holding it (COMPONENTS.D-28). `config:webhooks:manage` is beyond an agent's ceiling. | TOOL-8, TOOL-17, TOOL-30, ACCOUNT-5 |
 | U-20 | 2026-12-22: what a store or a service says when it fails stays in the server log for agents too, as `shell.md` SHELL.D-2 and `storage.md` STORAGE.D-9 decide for the screens. An agent gets a message of core's own and a reference. Refusals an agent can act on, such as wrong arguments, a denial or a conflict, keep their full text. Done for a query that needs an index (RFC-0077). Done for every other failure (RFC-0078). | D-9; F-7 to F-10; TOOL-19, ENDPOINT-4 |
 | U-21 | 2026-12-22: the message of an unexpected failure also points to what the cause could be, as far as core can tell without passing on what the store said. Done (RFC-0078). | D-10; ENDPOINT-4 |
 

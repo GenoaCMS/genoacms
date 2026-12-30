@@ -1,9 +1,9 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { flushSync, mount, unmount } from 'svelte'
 import type { NumberMetaSchema } from '#lib/script/components/componentHeader/component/types.js'
-import type { AttributeData } from '#lib/script/components/page/entry/types.js'
+import type { AttributeData } from '#lib/script/components/composition/entry/types.js'
 import SchemaEditor from './Number.svelte'
-import ValueInput from '../../../pages/[pageName]/[nodeUid]/Editor/types/Number.svelte'
+import ValueInput from '../../../compositions/[compositionName]/[nodeUid]/Editor/types/Number.svelte'
 
 let mounted: ReturnType<typeof mount> | undefined
 
@@ -30,7 +30,7 @@ function openValueInput (schema: NumberMetaSchema): HTMLInputElement {
 }
 
 describe('the number attribute editors', () => {
-  it('COMPONENTS.CATALOG-3: number attribute schema and page value inputs accept decimals and preserve 0 bounds', () => {
+  it('COMPONENTS.CATALOG-3: number attribute schema and composition value inputs accept decimals and preserve 0 bounds', () => {
     const schemaInputs = openSchemaEditor(numberSchema({ minimum: 0, maximum: 0 }))
     expect(schemaInputs).toHaveLength(4)
     for (const input of schemaInputs) expect(input.getAttribute('step')).toBe('any')

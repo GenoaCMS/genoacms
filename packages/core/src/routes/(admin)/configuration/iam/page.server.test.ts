@@ -99,7 +99,7 @@ describe('an account manager opening the IAM screen', () => {
   it('ACCESS.CHECK-3: a principal holding only config:users:manage can load the IAM screen and see accounts without grantable resources', async () => {
     memory.clear()
     const { writeRolesManifest, writeUsersManifest } = await importModule('#lib/script/authorization/manifests.server.js')
-    await writeRolesManifest([{ name: 'Editor', grants: [{ permission: 'pages:content_edit', resource: '*' }] }])
+    await writeRolesManifest([{ name: 'Editor', grants: [{ permission: 'compositions:content_edit', resource: '*' }] }])
     await writeUsersManifest([{ subject: 'array:u1', email: 'u1@example.com', roles: ['Editor'] }])
 
     const data = await load({ locals: { auth: accountManager } } as never) as Parsed
@@ -122,7 +122,7 @@ describe('an account manager opening the IAM screen', () => {
     memory.clear()
     const { writeRolesManifest, writeUsersManifest } = await importModule('#lib/script/authorization/manifests.server.js')
     const { createAgent } = await importModule('#lib/script/agents/administration.server.js')
-    await writeRolesManifest([{ name: 'Editor', grants: [{ permission: 'pages:content_edit', resource: '*' }] }])
+    await writeRolesManifest([{ name: 'Editor', grants: [{ permission: 'compositions:content_edit', resource: '*' }] }])
     await writeUsersManifest([])
     await createAgent(administrator, { name: 'writer', label: 'Writer', roles: ['Editor'] })
 

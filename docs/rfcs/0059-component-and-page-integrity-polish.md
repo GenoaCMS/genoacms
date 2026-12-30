@@ -6,7 +6,7 @@ status: auditing
 commits: [dcf00bcd, 8f3747a9]
 depends: [56]
 architecture: [architecture/components/README.md]
-changes: [COMPONENTS.CATALOG-3 breaking, COMPONENTS.CATALOG-4 breaking, COMPONENTS.CATALOG-9 breaking, COMPONENTS.CATALOG-10 compatible, COMPONENTS.CATALOG-11 compatible, COMPONENTS.PAGE-8 breaking, COMPONENTS.TREE-1 breaking, COMPONENTS.TREE-3 breaking]
+changes: [COMPONENTS.CATALOG-3 breaking, COMPONENTS.CATALOG-4 breaking, COMPONENTS.CATALOG-9 breaking, COMPONENTS.CATALOG-10 compatible, COMPONENTS.CATALOG-11 compatible, COMPONENTS.COMPOSITION-8 breaking, COMPONENTS.TREE-1 breaking, COMPONENTS.TREE-3 breaking]
 commit-subject: "fix(core,internal,language-adapter-ts): remove richText, enforce header/slot/delete invariants, and allow decimal number inputs (RFC-0059)"
 ---
 
@@ -44,7 +44,7 @@ Closes 6 open findings in `docs/architecture/components/` (`COMPONENTS.F-3`, `CO
      and `.genoacms/pages/entries/` (raw stored draft entries, inspecting current `entry.contents.nodes`
      only — not `history`/`future`). Unreadable draft entries are reported under `unreadable` without
      blocking deletion (matching `COMPONENTS.D-12`).
-   - Page deletion (`COMPONENTS.PAGE-8`) scans `.genoacms/pages/entries/` and refuses with
+   - Page deletion (`COMPONENTS.COMPOSITION-8`) scans `.genoacms/pages/entries/` and refuses with
      `pages/in-use: linked by <pages>` if any other draft page entry outside the current deletion
      batch holds an internal link (`isExternal: false`, `pageName === <name>`) in its current
      `entry.contents.nodes` (self-links and batch siblings in `deleteSelected` do not block;
@@ -91,7 +91,7 @@ An attribute is `{ uid, name, type, schema }`, where `schema` is a meta-schema o
 `Attribute` union of `@genoacms/internal/attributes`. Its name, as pages and the published tree use
 it, is `schema.title`.
 
-| `type` | `schema.type` | Value on a page (COMPONENTS.PAGE-1) | Constraints a schema MAY carry |
+| `type` | `schema.type` | Value on a page (COMPONENTS.COMPOSITION-1) | Constraints a schema MAY carry |
 | :-- | :-- | :-- | :-- |
 | `boolean` | `boolean` | `boolean` | `default` |
 | `number` | `number` | `number` | `minimum`, `maximum`, `multipleOf` (`> 0`), `decimalPlaces`, `default` |
@@ -152,7 +152,7 @@ No permission implies another. Every operation checks its permission before read
 storage object (except `components:code` on publishing, which is checked after `components:modify`
 and reading the stored kind).
 
-#### COMPONENTS.PAGE-8 · Deleting pages (`docs/architecture/components/`)
+#### COMPONENTS.COMPOSITION-8 · Deleting pages (`docs/architecture/components/`)
 
 Before deleting a page entry, deletion scans `.genoacms/pages/entries/` (current `entry.contents.nodes`,
 skipping unreadable entries) and is refused with `pages/in-use: linked by <pages>` while any other
@@ -191,7 +191,7 @@ An internal link to a page with no entry fails the build.
 
 - Removing `richTextSection` from `packages/core/genoa.config/collections.js` (a collection document
   discriminator value unrelated to component `AttributeType`).
-- Enforcing slot `minItems` during draft editing (`COMPONENTS.PAGE-4`, `COMPONENTS.PAGE-5`) — checked at build time (`COMPONENTS.D-17`).
+- Enforcing slot `minItems` during draft editing (`COMPONENTS.COMPOSITION-4`, `COMPONENTS.COMPOSITION-5`) — checked at build time (`COMPONENTS.D-17`).
 - Scanning `history`/`future` undo stacks, published trees, or header `link` defaults when checking
   page-link references on delete (`COMPONENTS.D-18`).
 
@@ -204,7 +204,7 @@ An internal link to a page with no entry fails the build.
 | `packages/core/src/lib/script/components/catalog.test.ts` | unit | `COMPONENTS.CATALOG-4: header validation rejects mismatched attribute uid keys and inconsistent attributeOrder` | Given headers where `attributes['a'].uid !== 'a'`, `attributeOrder` omits a key, duplicates a key, or names an unknown key, when saving via `updateComponent`, MCP tools, or reading via `getComponentHeader`, then saves fail and reads return `null`. |
 | `packages/core/src/lib/script/components/registration.server.test.ts` | unit | `COMPONENTS.CATALOG-11: deleteUserComponentByReference checks components:register before reading the header` | Given a principal without `components:register` and a spy on `getComponentHeader`, when `deleteUserComponentByReference` runs, then it rejects with `PermissionDeniedError` and `getComponentHeader` is called 0 times. |
 | `packages/core/src/lib/script/components/page/tree/dependents.server.test.ts` | unit | `COMPONENTS.CATALOG-9, COMPONENTS.CATALOG-10: deleting a component referenced only by a current draft page is refused while unreadable drafts report under unreadable without blocking` | Given a draft entry referencing `c1` (no published tree) and a second unreadable draft entry, when deleting `c1`, then it fails with `components/in-use:` naming the draft; when deleting an unused `c2`, then deletion succeeds and `listPagesPinning` reports the unreadable draft under `unreadable`. |
-| `packages/core/src/lib/script/components/page/pages.test.ts` | unit | `COMPONENTS.PAGE-8: deleting a linked page is refused while self-links and same-batch siblings are allowed` | Given `home` linking to `about` and `about` linking to `home`, when deleting `about` alone, then it rejects with `pages/in-use: linked by home`; when deleting `[home, about]` together in one batch or deleting a self-linked page, then deletion succeeds. |
+| `packages/core/src/lib/script/components/page/pages.test.ts` | unit | `COMPONENTS.COMPOSITION-8: deleting a linked page is refused while self-links and same-batch siblings are allowed` | Given `home` linking to `about` and `about` linking to `home`, when deleting `about` alone, then it rejects with `pages/in-use: linked by home`; when deleting `[home, about]` together in one batch or deleting a self-linked page, then deletion succeeds. |
 | `packages/core/src/lib/script/components/page/tree/index.test.ts` | unit | `COMPONENTS.TREE-1: building a page fails when a slot has fewer children than minItems` | Given a component slot with `minItems: 2` and a page node with 1 child, when `pageEntryToReadableTree` runs, then it rejects with `pages/slot-under-minimum:`; with 2 children it succeeds. |
 | `packages/core/src/routes/(admin)/components/registrar/[componentId]/Editor/Number.browser.test.ts` | unit | `COMPONENTS.CATALOG-3: number attribute schema and page value inputs accept decimals and preserve 0 bounds` | Given registrar Number editor and page value Number input with `minimum: 0`, `maximum: 0`, unset `multipleOf`, and `multipleOf: 0.5`, when rendered, then all schema inputs have `step="any"`, value input uses `step="any"` (unset) or `step="0.5"`, and `min="0"`/`max="0"` are preserved. |
 
@@ -259,4 +259,4 @@ node docs/tools/check-docs.mjs docs
   transport (both inherit `Error` / `PageEditError`).
 - Because `COMPONENTS.D-18` excludes `history`/`future` from delete checks, undoing a page past a deletion
   could restore a node whose component was deleted; opening such a page already surfaces a missing
-  component cleanly under `COMPONENTS.PAGE-3`.
+  component cleanly under `COMPONENTS.COMPOSITION-3`.

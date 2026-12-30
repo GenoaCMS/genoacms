@@ -34,16 +34,38 @@ const componentSchema: Schema = {
   required: ['uid', 'name']
 }
 
+const sourceMembers: Record<string, Schema> = {
+  body: { type: 'string' },
+  publishedBody: { type: 'string' },
+  publishedSignature: { type: 'string' }
+}
+
+const sourceMemberNames = ['body', 'publishedBody', 'publishedSignature']
+
+const definitionMembers: Record<string, Schema> = {
+  uid: { type: 'string', format: 'uuid' },
+  language: { type: 'string' }
+}
+
+// COMPONENTS.CODE-1
 const componentDefinitionSchema: Schema = {
   type: 'object',
   properties: {
-    uid: { type: 'string', format: 'uuid' },
-    language: { type: 'string' },
-    body: { type: 'string' },
-    publishedBody: { type: 'string' },
-    publishedSignature: { type: 'string' }
+    ...definitionMembers,
+    targets: {
+      type: 'object',
+      minProperties: 1,
+      additionalProperties: { type: 'object', properties: sourceMembers, required: sourceMemberNames }
+    }
   },
-  required: ['uid', 'language', 'body', 'publishedBody', 'publishedSignature']
+  required: ['uid', 'language', 'targets']
+}
+
+// COMPONENTS.CODE-8
+const definitionFromBeforeSchema: Schema = {
+  type: 'object',
+  properties: { ...definitionMembers, ...sourceMembers },
+  required: ['uid', 'language', ...sourceMemberNames]
 }
 
 const componentCodeChangeSchema: Schema = {
@@ -60,5 +82,6 @@ export {
   componentDeletionSchema,
   componentSchema,
   componentDefinitionSchema,
+  definitionFromBeforeSchema,
   componentCodeChangeSchema
 }

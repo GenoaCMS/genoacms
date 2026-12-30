@@ -103,7 +103,7 @@ describe('a component identifier that is no name of its own', () => {
     expect(everyObject()).toEqual(before)
   })
 
-  it('COMPONENTS.CATALOG-16: the page of a planted header is not found', async () => {
+  it('COMPONENTS.CATALOG-16: the composition of a planted header is not found', async () => {
     memory.set(`${PLANTED}.json`, JSON.stringify(planted('x', 'prebuilt')))
     const event = { locals: { auth: everything }, params: { componentId: `../../../${PLANTED}` } }
 
@@ -135,8 +135,8 @@ describe('a component identifier that is no name of its own', () => {
       deleteComponentPublications(id),
       deleteComponentDefinition(id),
       uploadComponentHeader({ ...card, uid: id } as never),
-      uploadComponentDefinition({ uid: id, language: 'typescript', body: '', publishedBody: '', publishedSignature: '' } as never),
-      saveUserComponentBody(everything, id, 'return 1', '1')
+      uploadComponentDefinition({ uid: id, language: 'typescript', targets: { 'web-esmodule': { body: '', publishedBody: '', publishedSignature: '' } } }),
+      saveUserComponentBody(everything, id, 'web-esmodule', 'return 1', '1')
     ])
 
     expect(touched).toEqual([])

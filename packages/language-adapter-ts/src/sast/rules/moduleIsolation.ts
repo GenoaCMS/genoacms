@@ -1,22 +1,12 @@
 import { Node, SyntaxKind } from 'ts-morph'
 import type { BindingElement, CallExpression, Node as TsNode, SourceFile } from 'ts-morph'
-import type { ComponentShape, SecurityRuleDiagnostic } from '@genoacms/internal/languageAdapter'
+import type { SecurityRuleDiagnostic } from '@genoacms/internal/languageAdapter'
 import { BRIDGE } from '../../emit.js'
-import { violation, freeReferences, callsTo } from '../nodes.js'
+import { violation, freeNames, freeCallsTo } from '../nodes.js'
+import type { RuleContext } from '../nodes.js'
 
 /**
  * Module and network isolation: `SAST-04`, `SAST-05`, `SAST-06`.
- *
- * These rules read the author's **body**, not the assembled source:
- *
- *     body ──▶ assemble ──▶ function (body) { ... }
- *       │                        │
- *       │                        └─ a top-level import cannot exist here; the parser
- *       │                           reports an unexpected token and the rule sees nothing
- *       └─ imports are where the author wrote them, in author coordinates already
- *
- * Whether that is true is a fact about TypeScript rather than about components, which is why
- * `SAST-04` bans importing outright instead of dividing its cases by form.
  */
 
 /**
@@ -41,32 +31,33 @@ const noModuleImport = (sourceFile: SourceFile): SecurityRuleDiagnostic[] => {
       'part of a signed artifact without having been written or reviewed by anyone.'
     ))
 
-  return [...declared, ...runtimeLoads(sourceFile).map(call => violation(
-    'SAST-04',
-    sourceFile,
-    call.getStart(),
-    `A component cannot import. \`${specifierText(call)}\` would become part of a signed artifact ` +
-    'without having been written or reviewed by anyone.'
-  ))]
+  return [...declared, ...runtimeImports(sourceFile).map(call => refusedImport(sourceFile, call))]
 }
 
-/**
- * `import(...)` and `require(...)`, whatever the specifier turns out to be.
- *
- * `import` is a keyword and cannot be shadowed. `require` is an ordinary identifier and can be, so
- * it is resolved rather than matched by text — a component declaring its own `require` helper is
- * calling that, not loading a module.
- */
-const runtimeLoads = (sourceFile: SourceFile): CallExpression[] => [
-  ...sourceFile
+const runtimeImports = (sourceFile: SourceFile): CallExpression[] =>
+  sourceFile
     .getDescendantsOfKind(SyntaxKind.CallExpression)
-    .filter(call => call.getExpression().getKind() === SyntaxKind.ImportKeyword),
-  ...callsTo(sourceFile, 'require')
-]
+    .filter(call => call.getExpression().getKind() === SyntaxKind.ImportKeyword)
 
 /** Reported as written rather than resolved: a computed specifier has no value until it runs. */
 const specifierText = (call: CallExpression): string =>
   call.getArguments()[0]?.getText() ?? '<computed>'
+
+const refusedImport = (sourceFile: SourceFile, call: CallExpression): SecurityRuleDiagnostic => violation(
+  'SAST-04',
+  sourceFile,
+  call.getStart(),
+  `A component cannot import. \`${specifierText(call)}\` would become part of a signed artifact ` +
+  'without having been written or reviewed by anyone.'
+)
+
+const resolvedWhileRunning = (sourceFile: SourceFile, call: CallExpression): SecurityRuleDiagnostic => violation(
+  'SAST-06',
+  sourceFile,
+  call.getStart(),
+  `\`${specifierText(call)}\` is resolved while the component runs, so what executes is decided ` +
+  'after the artifact was signed.'
+)
 
 /**
  * `SAST-06` — no dynamic or computed imports.
@@ -76,13 +67,14 @@ const specifierText = (call: CallExpression): string =>
  * signed**. A line violating both reports both, since both are true of it.
  */
 const noDynamicImports = (sourceFile: SourceFile): SecurityRuleDiagnostic[] =>
-  runtimeLoads(sourceFile).map(call => violation(
-    'SAST-06',
-    sourceFile,
-    call.getStart(),
-    `\`${specifierText(call)}\` is resolved while the component runs, so what executes is decided ` +
-    'after the artifact was signed.'
-  ))
+  runtimeImports(sourceFile).map(call => resolvedWhileRunning(sourceFile, call))
+
+// COMPONENTS.CODE-11
+const noRequire = (sourceFile: SourceFile): SecurityRuleDiagnostic[] =>
+  freeCallsTo(sourceFile, ['require']).flatMap(({ call }) => [
+    refusedImport(sourceFile, call),
+    resolvedWhileRunning(sourceFile, call)
+  ])
 
 /**
  * The primitives that reach the network directly.
@@ -218,18 +210,17 @@ const permitted = (url: string, fetchOrigins: readonly string[]): boolean => {
 /** `SAST-05` — no unrestricted network calls, and no bridge call to an origin nobody allowed. */
 const noUnrestrictedNetworkCalls = (
   sourceFile: SourceFile,
-  _shape: ComponentShape,
-  fetchOrigins: readonly string[] = []
+  { fetchOrigins }: RuleContext
 ): SecurityRuleDiagnostic[] => [
-  ...NETWORK.flatMap(name =>
-    freeReferences(sourceFile, name).map(id => violation(
+  ...freeNames(sourceFile)
+    .filter(use => NETWORK.includes(use.name))
+    .map(({ name, node }) => violation(
       'SAST-05',
       sourceFile,
-      id.getStart(),
+      node.getStart(),
       `\`${name}\` reaches the network directly. Use the data bridge, which checks a request ` +
       'against the origins this instance allows.'
-    ))
-  ),
+    )),
   ...sourceFile.getDescendantsOfKind(SyntaxKind.CallExpression)
     .flatMap(call => {
       const target = literalTarget(call)
@@ -246,5 +237,5 @@ const noUnrestrictedNetworkCalls = (
     })
 ]
 
-export { noModuleImport, noDynamicImports, noUnrestrictedNetworkCalls }
+export { noModuleImport, noDynamicImports, noRequire, noUnrestrictedNetworkCalls }
 export { NETWORK }

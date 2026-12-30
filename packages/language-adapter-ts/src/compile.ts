@@ -1,5 +1,4 @@
 import type {
-  CompilationResult,
   Diagnostic,
   ExecutablePlatform
 } from '@genoacms/internal/languageAdapter'
@@ -13,7 +12,7 @@ import { transform } from 'esbuild'
  * ## A component brings its own code and nothing else
  *
  * **Every value import is refused.** A component may not pull in another component — nesting is
- * arranged on the page through slot attributes, so no import graph between components exists and
+ * arranged on the composition through slot attributes, so no import graph between components exists and
  * cycles are impossible by construction — and it may not pull in a package either.
  *
  * Refusing packages is the part worth justifying, because it costs authors convenience. What the CMS
@@ -38,6 +37,12 @@ import { transform } from 'esbuild'
  * Nothing here reads configuration. The target arrives as an argument so that compiling stays a
  * function of its inputs, and so these tests can compile for a target without an instance existing.
  */
+
+/** What one compilation produced, before it is said whether the build is bound to its platform. */
+interface Build {
+  executableCode?: string | Uint8Array
+  diagnostics: Diagnostic[]
+}
 
 /** Turns a ts-morph node position into the 1-based line and column an editor shows. */
 const locate = (sourceFile: SourceFile, position: number): Pick<Diagnostic, 'line' | 'column'> => {
@@ -65,7 +70,7 @@ const fromEsbuild = (severity: Diagnostic['severity']) =>
  * and compiling it is a transformation rather than a bundle. `esbuild` is used for the transform
  * itself, which is where the type stripping and the lowering happen.
  */
-const toEsModule = async (source: string, target: string): Promise<CompilationResult> => {
+const toEsModule = async (source: string, target: string): Promise<Build> => {
   try {
     const { code, warnings } = await transform(source, {
       loader: 'ts',
@@ -98,14 +103,14 @@ const unsupportedPlatform = (platform: ExecutablePlatform): Diagnostic => ({
   type: 'language-rule',
   severity: 'fatal',
   rule: 'unsupported-platform',
-  message: `The TypeScript adapter compiles for 'web-esmodule', not '${platform}'`
+  message: `The TypeScript adapter compiles for 'web-esmodule' and 'wasm', not '${platform}'`
 })
 
 /**
  * An empty module is a failure, not a success with nothing in it.
  *
  * A source of only comments compiles cleanly to no code at all. Publishing that would give every
- * page using the component a signed artifact that renders nothing, and the signature would say it
+ * composition using the component a signed artifact that renders nothing, and the signature would say it
  * was intended.
  */
 const emptyOutput = (): Diagnostic => ({
@@ -119,11 +124,11 @@ const compileToWebEsModule = async (
   source: string,
   platform: ExecutablePlatform,
   target: string
-): Promise<CompilationResult> => {
+): Promise<Build> => {
   if (platform !== 'web-esmodule') return { diagnostics: [unsupportedPlatform(platform)] }
 
   const compiled = await toEsModule(source, target)
-  if (compiled.executableCode === undefined) return compiled
+  if (typeof compiled.executableCode !== 'string') return compiled
   if (compiled.executableCode.trim() === '') {
     return { diagnostics: [...compiled.diagnostics, emptyOutput()] }
   }
@@ -131,3 +136,4 @@ const compileToWebEsModule = async (
 }
 
 export { compileToWebEsModule }
+export type { Build }

@@ -75,7 +75,7 @@ const registryWith = (...keys: Array<typeof signer>): KeyManifest => {
 }
 
 const roles: Role[] = [
-  { name: 'Editor', grants: [{ permission: 'pages:content_edit', resource: '*' }] }
+  { name: 'Editor', grants: [{ permission: 'compositions:content_edit', resource: '*' }] }
 ]
 
 const signedRoles = (key: typeof signer) =>
@@ -108,6 +108,28 @@ describe('stored authorization that is rejected', () => {
     clearDeclarations()
     unavailable.clear()
     memory.set(ROLES_PATH, NOT_AN_ENVELOPE)
+  })
+
+  it('ACCESS.MANIFEST-1, ACCESS.MANIFEST-3: a stored role with a permission of pages sets the roles aside', async () => {
+    const stored = JSON.stringify(sign('genoacms.roles.v1', {
+      roles: {
+        'Stored page reader': [{ permission: 'pages:read', resource: '*' }],
+        'Stored component reader': [{ permission: 'components:read', resource: '*' }]
+      }
+    }, testSigningKey))
+    memory.set(ROLES_PATH, stored)
+    uploads.length = 0
+    captureConsole()
+
+    const { source } = await loadAuthorizationSource()
+
+    if (!source.available) throw new Error('expected available source')
+    const names = source.roles.map(role => role.name)
+    expect(names).not.toContain('Stored page reader')
+    expect(names).not.toContain('Stored component reader')
+    const quarantined = uploads.filter(path => path.includes('rejected/roles-'))
+    expect(quarantined).toHaveLength(1)
+    expect(memory.text(quarantined[0])).toBe(stored)
   })
 
   it('ACCESS.DECLARATION-3: users.json is neither read nor replaced when roles.json is rejected', async () => {

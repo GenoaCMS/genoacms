@@ -1,14 +1,14 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { createSelectionBoard } from './selection.js'
 
-/** SDK.PREVIEW-6: the one selection the page editor holds, and who is told when it changes. */
+/** SDK.PREVIEW-6: the one selection the composition editor holds, and who is told when it changes. */
 
 type Listener = (nodeUid?: string) => void
 
 interface SelectionBoard {
-  selected: (page: string) => string | undefined
-  follow: (page: string, listener: Listener) => () => void
-  highlight: (page: string, nodeUid: string | null) => void
+  selected: (composition: string) => string | undefined
+  follow: (composition: string, listener: Listener) => () => void
+  highlight: (composition: string, nodeUid: string | null) => void
   clear: () => void
 }
 
@@ -23,7 +23,7 @@ afterEach(() => {
 })
 
 describe('the selection board', () => {
-  it('SDK.PREVIEW-6: highlight sets, replaces across pages, and deduplicates the same selection', async () => {
+  it('SDK.PREVIEW-6: highlight sets, replaces across compositions, and deduplicates the same selection', async () => {
     const board = await selectionBoard()
     const home = vi.fn()
     const about = vi.fn()
@@ -48,7 +48,7 @@ describe('the selection board', () => {
     expect(calls(about)).toEqual(['b', 'c'])
   })
 
-  it('SDK.PREVIEW-6: null highlight clears only the held page and ignores other pages', async () => {
+  it('SDK.PREVIEW-6: null highlight clears only the held composition and ignores other compositions', async () => {
     const board = await selectionBoard()
     const home = vi.fn()
     const about = vi.fn()
@@ -85,7 +85,7 @@ describe('the selection board', () => {
     expect(about).not.toHaveBeenCalled()
   })
 
-  it('SDK.PREVIEW-6: clear notifies the held page and keeps listeners registered', async () => {
+  it('SDK.PREVIEW-6: clear notifies the held composition and keeps listeners registered', async () => {
     const board = await selectionBoard()
     const home = vi.fn()
     board.follow('home', home)

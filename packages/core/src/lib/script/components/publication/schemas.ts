@@ -18,7 +18,7 @@ const componentPublicationOrderSchema: Schema = {
 /**
  * The stored pointer to a component's latest publication.
  *
- * Every member is required. A record read with `publisherId` or `headerDigest` absent would be worse
+ * Every member but `builds` is required. A record read with `publisherId` or `headerDigest` absent would be worse
  * than no record: the first reads as attribution while carrying none, and the second would make the
  * next publication's `no change` comparison run against nothing and silently pass.
  */
@@ -30,7 +30,15 @@ const publishedComponentSchema: Schema = {
     publisherId: { type: 'string', minLength: 1 },
     publishedAt: { type: 'number' },
     note: { type: 'string' },
-    headerDigest: { type: 'string', minLength: 1 }
+    headerDigest: { type: 'string', minLength: 1 },
+    builds: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { platform: { type: 'string', minLength: 1 }, platformBound: { type: 'boolean' } },
+        required: ['platform', 'platformBound']
+      }
+    }
   },
   required: ['uid', 'publicationId', 'publisherId', 'publishedAt', 'note', 'headerDigest']
 }

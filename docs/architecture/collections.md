@@ -3,7 +3,7 @@ type: architecture
 title: Collections
 namespace: COLLECTIONS
 codes: [CATALOG, DOCUMENT, LIST, EDITOR, PICKER]
-verified: 4010a2e2
+verified: ea57a18c
 ---
 
 # Collections
@@ -715,7 +715,7 @@ every field the new variant does not declare and sets the discriminator to its c
 
 #### COLLECTIONS.PICKER-1 · Opening a picker
 
-A reference, references, file, or files field opens its picker in a new tab. Each `Choose from <collection>` button of a `documentReference` attribute on a page does the same — `components.md` COMPONENTS.PAGE-16 (Picking documents). Files open `/storage?selectionId=<id>` and references open `/collections/<collection>?selectionId=<id>`, where `<id>` is a random UUID of that field or button, fixed while mounted.
+A reference, references, file, or files field opens its picker in a new tab. Each `Choose from <collection>` button of a `documentReference` attribute on a composition does the same — `components.md` COMPONENTS.COMPOSITION-16 (Picking documents). Files open `/storage?selectionId=<id>` and references open `/collections/<collection>?selectionId=<id>`, where `<id>` is a random UUID of that field or button, fixed while mounted.
 
 - Test: `packages/core/e2e/collections.test.ts`
 - Level: e2e
@@ -738,11 +738,11 @@ picker closes its tab
 | reference, file | `1` |
 | references | `0` (no limit) |
 | files | the schema's `maxItems`, or `0` |
-| `documentReference` attribute | what `components.md` COMPONENTS.PAGE-16 (Picking documents) says |
+| `documentReference` attribute | what `components.md` COMPONENTS.COMPOSITION-16 (Picking documents) says |
 
 The opener closes its channel when the field unmounts.
 
-- Test: `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/Editor/types/DocumentReference.browser.test.ts`, `packages/core/e2e/collections.test.ts`
+- Test: `packages/core/src/routes/(admin)/components/compositions/[compositionName]/[nodeUid]/Editor/types/DocumentReference.browser.test.ts`, `packages/core/e2e/collections.test.ts`
 - Level: unit, e2e
 
 #### COLLECTIONS.PICKER-3 · Applying a selection

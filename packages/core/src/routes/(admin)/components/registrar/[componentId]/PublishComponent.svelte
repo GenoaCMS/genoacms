@@ -38,7 +38,7 @@
    * for every refusal. Publishing runs analysis and compilation, both of which reject ordinary
    * mistakes, so the refused case is the common one.
    */
-  interface Warning { rule: string, message: string, line?: number }
+  interface Warning { platform?: string, rule: string, message: string, line?: number }
 
   /**
    * Shows what analysis reported and did not refuse.
@@ -49,7 +49,8 @@
   const reportWarnings = (warnings: Warning[] | undefined) => {
     for (const warning of warnings ?? []) {
       const where = warning.line === undefined ? '' : ` (line ${warning.line})`
-      toastWarning(`${warning.rule}: ${warning.message}${where}`)
+      const target = warning.platform === undefined ? '' : `${warning.platform}: ` // COMPONENTS.PUBLICATION-6
+      toastWarning(`${target}${warning.rule}: ${warning.message}${where}`)
     }
   }
 
@@ -83,7 +84,7 @@
 <Modal title="Publish the component" bind:open={isModalOpen}>
   <div class="w-full space-y-4">
     <p class="text-sm opacity-80">
-      Publishing signs this component's description so pages can be built on it. If the component has
+      Publishing signs this component's description so compositions can be built on it. If the component has
       code, the draft is checked, compiled and signed as well.
     </p>
     <form {...enhance} class="w-full space-y-2" enctype="multipart/form-data">

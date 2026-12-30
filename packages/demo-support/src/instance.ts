@@ -1,7 +1,7 @@
 import { fromBase64 } from '@genoacms/sdk'
 
-/** The pages the demo scenarios publish. Kept in step with `core/demo/demo.ts` and `core/demo/site.ts`. */
-const PAGES = {
+/** The compositions the demo scenarios publish. Kept in step with `core/demo/demo.ts` and `core/demo/site.ts`. */
+const COMPOSITIONS = {
   /** The Sagittarius Line voyage site, with prebuilt and dynamic components. What the demos show by default. */
   site: 'siteHome',
   /** Depth four, siblings, and one component used twice. */
@@ -18,11 +18,11 @@ class ConfigurationError extends Error {}
 /** What a consumer knows about the instance it renders. Every value here is public. */
 interface Instance {
   rootPublicKey: Uint8Array
-  /** The page to render. */
-  pageName: string
+  /** The composition to render. */
+  compositionName: string
   /** Where the SDK fetches from — the dev server's own artifact route by default. */
   origin: string
-  /** The origin of the CMS whose page editor may preview drafts here; '' turns the preview off. */
+  /** The origin of the CMS whose composition editor may preview drafts here; '' turns the preview off. */
   cmsOrigin: string
 }
 
@@ -36,8 +36,8 @@ const rootPublicKeyOf = (encoded = ''): Uint8Array => {
   return key
 }
 
-const pageNameOf = (name: string = PAGES.site): string => {
-  if (name === '') throw new ConfigurationError('VITE_GENOACMS_PAGE is not set.')
+const compositionNameOf = (name: string = COMPOSITIONS.site): string => {
+  if (name === '') throw new ConfigurationError('VITE_GENOACMS_COMPOSITION is not set.')
   return name
 }
 
@@ -61,10 +61,10 @@ const cmsOriginOf = (origin = ''): string => {
 /** What the application was built with, or a thrown `ConfigurationError` naming what is wrong. */
 const configured = (env: Record<string, string | undefined>): Instance => ({
   rootPublicKey: rootPublicKeyOf(env.VITE_GENOACMS_ROOT_PUBLIC_KEY),
-  pageName: pageNameOf(env.VITE_GENOACMS_PAGE),
+  compositionName: compositionNameOf(env.VITE_GENOACMS_COMPOSITION),
   origin: env.VITE_GENOACMS_ORIGIN ?? '/artifacts',
   cmsOrigin: cmsOriginOf(env.VITE_GENOACMS_CMS_ORIGIN)
 })
 
-export { PAGES, ConfigurationError, configured }
+export { COMPOSITIONS, ConfigurationError, configured }
 export type { Instance }

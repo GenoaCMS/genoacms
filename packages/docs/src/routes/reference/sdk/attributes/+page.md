@@ -40,7 +40,7 @@ ways, and neither signature is wrong.
 
 ## The types
 
-| `type` | Value in a page's `data` | Schema |
+| `type` | Value in a composition's `data` | Schema |
 | :--- | :--- | :--- |
 | `boolean` | `boolean` | `BooleanMetaSchema` |
 | `number` | `number` | `NumberMetaSchema` |
@@ -50,7 +50,7 @@ ways, and neither signature is wrong.
 | `link` | `string[]` | `LinksMetaSchema` |
 | `storageResource` | `string[]` | `StorageResourcesMetaSchema` |
 | `documentReference` | `DocumentReference[]` | `DocumentReferenceMetaSchema` |
-| `components` | `ReadablePageNode[]` | `ComponentsAttributeMetaSchema` |
+| `components` | `ReadableCompositionNode[]` | `ComponentsAttributeMetaSchema` |
 
 `string`, `text` and `markdown` share one schema and differ in how the CMS **edits** them — a
 single line, a textarea, a markdown editor. To a consumer all three arrive as a string, and what
@@ -58,7 +58,7 @@ differs is what is inside it.
 
 Every schema carries `title`, `description` and `required`.
 
-### `title` is the name a page's data is keyed by
+### `title` is the name a composition's data is keyed by
 
 This is the field that matters most to a consumer, and it is easy to miss.
 
@@ -68,8 +68,8 @@ node.data[publication.attributes[uid].schema.title]
 
 Not `attribute.name`, which is the attribute's **prop name**: the key a prebuilt component receives
 the value under, and the parameter name of a dynamic one. `attributeNames(publication)` answers the
-page-data keys of a dynamic component in parameter order, `attributeProps(publication)` answers the
-`{ name, key }` pairs of a prebuilt one, and `genoa.page` goes further and hands back the values
+composition-data keys of a dynamic component in parameter order, `attributeProps(publication)` answers the
+`{ name, key }` pairs of a prebuilt one, and `genoa.composition` goes further and hands back the values
 themselves already bound.
 
 ### Numbers
@@ -119,7 +119,7 @@ A link is either external or internal, and the discriminant is explicit:
 ```ts
 type LinkAttributeValue =
   | { isExternal: true, url: string }
-  | { isExternal: false, pageName: string }
+  | { isExternal: false, compositionName: string }
 ```
 
 Stated rather than inferred from which field is present, so a link with neither is malformed rather
@@ -139,7 +139,7 @@ package — importing back would be a cycle.
 
 ### Document references
 
-Documents of your own database, chosen by the author. The value in a page's `data` names them and
+Documents of your own database, chosen by the author. The value in a composition's `data` names them and
 holds none of their contents:
 
 ```ts
@@ -172,11 +172,11 @@ interface DocumentReferenceMetaSchema {
 
 A component is handed the **documents**, not the references: you give `hoistGenoa` one resolver per
 collection, and the SDK calls it. See
-[pages that reference documents](/guide/consumer/#Pages-that-reference-documents).
+[compositions that reference documents](/guide/consumer/#Compositions-that-reference-documents).
 
 ### Components
 
-A slot. The value in a page's `data` is an **array of nested page nodes**, each with its own pin, and
+A slot. The value in a composition's `data` is an **array of nested composition nodes**, each with its own pin, and
 the SDK resolves them depth first: a parent is handed its slot already rendered.
 
 ```ts
@@ -196,23 +196,23 @@ interface ComponentsAttributeMetaSchema {
 
 ## What a consumer is expected to read, and what it is not
 
-A consumer reads each attribute's **title**, which keys a page's data, and its **prop name** — and,
+A consumer reads each attribute's **title**, which keys a composition's data, and its **prop name** — and,
 if it wants to describe the component in its own interface, `description`.
 
 It is **not** expected to re-check constraints. `minLength`, `maximum`, `pattern` and the rest are
 the CMS's validation vocabulary, enforced when a value is authored. A renderer receives values that
 have already been resolved, and re-checking a constraint the CMS enforced would be a second opinion
-nobody asked for — one that would reject a page for a rule that changed after it was published.
+nobody asked for — one that would reject a composition for a rule that changed after it was published.
 
 The SDK reflects this: `readPublication` reads attributes only far enough to find their names, and
 passes over everything else.
 
 ## Attributes and renaming
 
-`uid` is what survives a rename: re-analysing a component keeps the uid, so pages that already store
+`uid` is what survives a rename: re-analysing a component keeps the uid, so compositions that already store
 values under the old arrangement keep working.
 
-The **title** is what a page's data is keyed by, which is why the CMS refuses to save two attributes
+The **title** is what a composition's data is keyed by, which is why the CMS refuses to save two attributes
 with the same title. `attributeNames` and `attributeProps` enforce the same rule at read time and
 refuse a publication with a duplicate title, an attribute with no title, or an `attributeOrder`
 entry naming an attribute that is not described.

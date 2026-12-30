@@ -30,7 +30,7 @@ async function runAction (
 ): Promise<ActionOutcome> {
   const body = new FormData()
   for (const [key, value] of Object.entries(fields)) body.set(key, value)
-  const url = new URL(`http://localhost${options.path ?? '/components/pages'}?/${name}`)
+  const url = new URL(`http://localhost${options.path ?? '/components/compositions'}?/${name}`)
   const event = { request: new Request(url, { method: 'POST', body }), url, params: options.params ?? {}, locals: { auth: options.auth } }
   try {
     const result = await (actions[name] as (event: unknown) => Promise<unknown>)(event)

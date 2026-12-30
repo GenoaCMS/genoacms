@@ -20,8 +20,8 @@ These documents follow the Spec Workflow ([`docs/WORKFLOW.md`](../../WORKFLOW.md
 
 ```mermaid
 flowchart LR
-  core[GenoaCMS core] -->|consumes| authentication & storage & database & logging
-  adapters[Adapters] -->|implement| authentication & storage & database & logging
+  core[GenoaCMS core] -->|consumes| authentication & storage & database & logging & language
+  adapters[Adapters] -->|implement| authentication & storage & database & logging & language
   adapters -->|follow| model
   subgraph contracts ["@genoacms/contracts"]
     model[Adapter model]
@@ -29,6 +29,7 @@ flowchart LR
     storage[Storage]
     database[Database]
     logging[Logging]
+    language[Language]
   end
   conformance["@genoacms/conformance"] -->|runs against| adapters
   conformance -.->|checks| storage & database & authentication & logging
@@ -37,6 +38,7 @@ flowchart LR
   click storage "storage.md"
   click database "database.md"
   click logging "logging.md"
+  click language "language.md"
   click conformance "conformance.md"
 ```
 
@@ -50,7 +52,8 @@ flowchart LR
 | [`conformance.md`](conformance.md) | CONFORMANCE | `@genoacms/conformance`: the suites every adapter of a service runs | conforming |
 | [`database.md`](database.md) | DATABASE | the five database methods, values and the key, queries and pages, failures | conforming; current (RFC-0042), contract level not run |
 | [`logging.md`](logging.md) | LOGGING | writing durable structured log records, retention | current, RFC-0051 |
-| secrets, language, deployment | — | not specified yet: `packages/contracts/src/<service>/` and `packages/internal` (language) are the only description | none |
+| [`language.md`](language.md) | LANGUAGE | what a language adapter answers for a platform, and whether a build is bound to it | current (RFC-0096, RFC-0098) |
+| secrets, deployment | — | not specified yet: `packages/contracts/src/<service>/` is the only description | none |
 
 ## Specification
 

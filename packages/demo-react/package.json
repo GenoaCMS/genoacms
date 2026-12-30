@@ -2,7 +2,7 @@
   "name": "@genoacms/demo-react",
   "version": "0.0.5",
   "private": true,
-  "description": "A React consumer rendering a GenoaCMS page through @genoacms/sdk",
+  "description": "A React consumer rendering a GenoaCMS composition through @genoacms/sdk",
   "type": "module",
   "scripts": {
     "dev": "pnpm --filter \"@genoacms/demo-react^...\" run build && vite",

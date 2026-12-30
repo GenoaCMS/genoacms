@@ -32,7 +32,7 @@ export const pages: AdminPage[] = [
     name: 'Components',
     route: '/components',
     icon: 'bricks',
-    permission: 'pages:read'
+    permission: 'compositions:read'
   },
   {
     // No permission: db:collection:read is scoped to a collection, and the listing already narrows

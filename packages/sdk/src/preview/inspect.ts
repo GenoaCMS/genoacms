@@ -9,8 +9,8 @@ interface Point { x: number, y: number }
 
 /** SDK.PREVIEW-5: what the inspector tells its owner, and is told. */
 interface Inspector {
-  /** Frames the node `nodeUid` of the shown `page`, or clears the selection. */
-  highlight: (page: string, nodeUid: string | null) => void
+  /** Frames the node `nodeUid` of the shown `composition`, or clears the selection. */
+  highlight: (composition: string, nodeUid: string | null) => void
   /** Measures the selection again, after a draft is shown or the layout changed. */
   refresh: () => void
   close: () => void
@@ -18,7 +18,7 @@ interface Inspector {
 
 interface InspectorOptions {
   board: DraftBoard
-  select: (page: string, nodeUid: string) => void
+  select: (composition: string, nodeUid: string) => void
 }
 
 const isElement = (node: Node): node is Element => node.nodeType === 1
@@ -99,7 +99,7 @@ const attachPreviewInspector = ({ board, select }: InspectorOptions): Inspector 
   if (typeof document === 'undefined') return absentInspector
   const hover = overlayOf()
   const selection = overlayOf()
-  let selected: { page: string, nodeUid: string } | undefined
+  let selected: { composition: string, nodeUid: string } | undefined
   let scheduled = false
   let lastShown: string | undefined
   let lastPointer: Point | undefined
@@ -153,11 +153,11 @@ const attachPreviewInspector = ({ board, select }: InspectorOptions): Inspector 
 
   const onclick = (event: Event): void => {
     const host = nodeOf(event.target)
-    const page = lastShown ?? board.shown().at(-1)
-    if (host === null || page === undefined || !board.shown().includes(page)) return
+    const composition = lastShown ?? board.shown().at(-1)
+    if (host === null || composition === undefined || !board.shown().includes(composition)) return
     event.preventDefault()
     event.stopPropagation()
-    select(page, host.getAttribute(NODE_ATTRIBUTE) as string)
+    select(composition, host.getAttribute(NODE_ATTRIBUTE) as string)
   }
 
   const onpointermove = (event: Event): void => {
@@ -180,8 +180,8 @@ const attachPreviewInspector = ({ board, select }: InspectorOptions): Inspector 
   const unshow = board.onshow(name => { lastShown = name; schedule() })
 
   return {
-    highlight: (page, nodeUid) => {
-      selected = nodeUid !== null && board.shown().includes(page) ? { page, nodeUid } : undefined
+    highlight: (composition, nodeUid) => {
+      selected = nodeUid !== null && board.shown().includes(composition) ? { composition, nodeUid } : undefined
       measureSelection()
       const host = selectedHost()
       if (host !== null) (collectLayoutBoxes(host)[0] ?? host).scrollIntoView({ block: 'nearest' })

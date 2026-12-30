@@ -1,5 +1,5 @@
 import { compileBundle } from '@genoacms/language-adapter-ts/runtime'
-import { dynamicNode } from './pages.js'
+import { dynamicNode } from './compositions.js'
 
 /** A component compiled by the real adapter that asks its data bridge for `BRIDGE_URL`. */
 const BRIDGE_ORIGIN = 'https://api.example.com'

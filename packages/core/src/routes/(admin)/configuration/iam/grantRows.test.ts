@@ -30,7 +30,7 @@ describe('completeness', () => {
 
   it('treats an instance-scoped permission as complete on its own', () => {
     // There is no resource to name, so nothing further is required.
-    expect(isIncomplete(row({ permission: 'pages:read' }))).toBe(false)
+    expect(isIncomplete(row({ permission: 'compositions:read' }))).toBe(false)
   })
 
   it('does not start a row applying to every resource', () => {
@@ -94,8 +94,8 @@ describe('naming a resource', () => {
 
 describe('a row becoming grants', () => {
   it('gives an instance-scoped permission the wildcard resource', () => {
-    expect(rowToGrants(row({ permission: 'pages:publish' })))
-      .toEqual([{ permission: 'pages:publish', resource: WILDCARD }])
+    expect(rowToGrants(row({ permission: 'compositions:publish' })))
+      .toEqual([{ permission: 'compositions:publish', resource: WILDCARD }])
   })
 
   it('emits one grant per named resource', () => {
@@ -167,12 +167,12 @@ describe('a row becoming grants', () => {
 describe('collecting rows', () => {
   it('drops incomplete rows rather than submitting them half-formed', () => {
     const rows = [
-      row({ permission: 'pages:read' }),
+      row({ permission: 'compositions:read' }),
       emptyRow(),
       row({ permission: 'storage:bucket:read' })
     ]
 
-    expect(rowsToGrants(rows)).toEqual([{ permission: 'pages:read', resource: WILDCARD }])
+    expect(rowsToGrants(rows)).toEqual([{ permission: 'compositions:read', resource: WILDCARD }])
   })
 
   it('yields nothing when every row is incomplete', () => {
@@ -183,7 +183,7 @@ describe('collecting rows', () => {
 
 describe('the round trip', () => {
   const grants: Grant[] = [
-    { permission: 'pages:content_edit', resource: WILDCARD },
+    { permission: 'compositions:content_edit', resource: WILDCARD },
     { permission: 'storage:bucket:write', resource: { scope: 'bucket', id: 'media' } },
     { permission: 'storage:bucket:write', resource: { scope: 'bucket', id: 'invoices' } },
     {

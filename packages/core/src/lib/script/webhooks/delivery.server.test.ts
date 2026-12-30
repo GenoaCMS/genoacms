@@ -8,8 +8,8 @@ const delivery = async (): Promise<Parsed> => await importModule('#lib/script/we
 const ENVELOPE = {
   alg: 'ML-DSA-65',
   keyId: 'key-1',
-  type: 'genoacms.pageWebhook.v1',
-  payload: { event: 'page.built', deliveryId: DELIVERY, page: 'home', treeDigest: TREE_DIGEST, sentAt: '2026-12-13T10:00:00.000Z' },
+  type: 'genoacms.compositionWebhook.v1',
+  payload: { event: 'composition.built', deliveryId: DELIVERY, composition: 'home', treeDigest: TREE_DIGEST, sentAt: '2026-12-13T10:00:00.000Z' },
   signature: 'c2lnbmF0dXJl'
 }
 const SETTINGS = { attempts: 3, attemptTimeoutSeconds: 5, backoffMilliseconds: 1_000, budgetSeconds: 10 }
@@ -147,7 +147,7 @@ describe('delivering an event', () => {
     expect(sleep).not.toHaveBeenCalled()
   })
 
-  it('WEBHOOKS.DELIVERY-1: a page is told at most 16 distinct URLs', async () => {
+  it('WEBHOOKS.DELIVERY-1: a composition is told at most 16 distinct URLs', async () => {
     const receiver = await startReceiver({ status: 204 })
     const distinct = Array.from({ length: 17 }, (_, index) => `${receiver.url}/${index + 1}`)
     const urls = [distinct[0] as string, ...distinct]
@@ -174,7 +174,7 @@ describe('delivering an event', () => {
     expect(unlisted.requests).toEqual([])
   })
 
-  it('WEBHOOKS.DELIVERY-1: a URL breaking COMPONENTS.PAGE-18\'s rules is sent nothing and fails with invalid-url, before its origin is checked', async () => {
+  it('WEBHOOKS.DELIVERY-1: a URL breaking COMPONENTS.COMPOSITION-18\'s rules is sent nothing and fails with invalid-url, before its origin is checked', async () => {
     const receiver = await startReceiver({ status: 204 })
     const unlisted = await startReceiver({ status: 204 })
     const { port } = new URL(unlisted.url)

@@ -127,7 +127,7 @@ is an envelope signed by a subordinate key, whose payload names the database and
 definition with its name. A file that does not verify keeps its name in the catalog, and opening it
 fails closed with `collection/unverifiable`.
 *Why:* a definition decides which collection of which database the CMS exposes, and with which
-schema: the authority the signed authorization manifests and page tree carry. Write access to the
+schema: the authority the signed authorization manifests and composition tree carry. Write access to the
 bucket should not grant it. Binding the database and the name stops a signed file from being moved
 or renamed into another meaning. Verifying on open keeps startup to one listing.
 *Cost:* only core can sign, so a definition is written through the CMS, not by hand; a revoked key

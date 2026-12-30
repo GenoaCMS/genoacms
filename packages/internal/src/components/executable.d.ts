@@ -26,7 +26,7 @@
  * correctly signed release meant for somebody else, not a corrupted one.
  *
  * It is carried per bundle rather than per publication, which is what lets one release serve several
- * runtimes — and what keeps a page pinning a publication rather than a platform.
+ * runtimes — and what keeps a composition pinning a publication rather than a platform.
  */
 type ExecutablePlatform = string
 

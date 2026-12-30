@@ -1,32 +1,32 @@
 ---
 type: architecture
-title: Page webhooks
+title: Composition webhooks
 namespace: WEBHOOKS
 codes: [EVENT, DELIVERY, SETTINGS]
-verified: 0bf6d1d4
+verified: ea57a18c
 ---
 
-# Page webhooks
+# Composition webhooks
 
 ## Overview
 
-A page webhook tells a consuming site that a page was built, so that a site which renders ahead of
-time, or caches, can rebuild without polling. Building a page (`components/` COMPONENTS.TREE-1) writes the
-signed tree; when the page lists webhook URLs (`components/` COMPONENTS.PAGE-18), the build then sends each
-of them a signed **event**: an envelope (`signing.md` SIGNING.ENVELOPE-1) naming the page, the build and a
+A composition webhook tells a consuming site that a composition was built, so that a site which renders ahead of
+time, or caches, can rebuild without polling. Building a composition (`components/` COMPONENTS.TREE-1) writes the
+signed tree; when the composition lists webhook URLs (`components/` COMPONENTS.COMPOSITION-18), the build then sends each
+of them a signed **event**: an envelope (`signing.md` SIGNING.ENVELOPE-1) naming the composition, the build and a
 digest of the tree. A receiver verifies it with `@genoacms/sdk` and the key registry it already
 reads, and fetches the tree it names.
 
 This document covers the event (EVENT), its delivery, the record of a delivery that has not reached
-every URL and resending it (DELIVERY), and the delivery settings with their screen (SETTINGS). Where a page
-keeps its URLs, and who may set them, is `components/` COMPONENTS.PAGE-18; which origins a URL may have is
+every URL and resending it (DELIVERY), and the delivery settings with their screen (SETTINGS). Where a composition
+keeps its URLs, and who may set them, is `components/` COMPONENTS.COMPOSITION-18; which origins a URL may have is
 the security policy's `webhookOrigins` (`signing.md` SIGNING.POLICY-1); how a receiver verifies an event is
 `signing.md` SIGNING.VERIFY-4.
 
 ```mermaid
 flowchart LR
-  build["page build (components/ COMPONENTS.TREE-1, COMPONENTS.TREE-6)"] -->|event, URLs| deliver
-  subgraph webhooks [Page webhooks]
+  build["composition build (components/ COMPONENTS.TREE-1, COMPONENTS.TREE-6)"] -->|event, URLs| deliver
+  subgraph webhooks [Composition webhooks]
     deliver["delivery (DELIVERY-1)"]
     record[(".genoacms/webhooks/deliveries/&lt;deliveryId&gt;.json<br/>the delivery record (DELIVERY-2)")]
     screen["/configuration/webhooks (SETTINGS-4 to SETTINGS-6)"]
@@ -40,10 +40,10 @@ flowchart LR
   screen -->|save| stored
   screen -->|list, resend: DELIVERY-3| record
   key["current subordinate key (SIGNING.REGISTRY-7)"] -->|signs| deliver
-  receiver -->|"verify (SIGNING.VERIFY-4), fetch the tree"| tree[".genoacms/pages/readables/&lt;name&gt;"]
+  receiver -->|"verify (SIGNING.VERIFY-4), fetch the tree"| tree[".genoacms/compositions/readables/&lt;name&gt;"]
 ```
 
-Out of scope: an event for anything but a page build (U-1); a queue, a worker or any delivery
+Out of scope: an event for anything but a composition build (U-1); a queue, a worker or any delivery
 after the build's request ends (U-4); and what a receiver does with an event.
 
 ### Use cases
@@ -55,7 +55,7 @@ flowchart LR
   subgraph core [GenoaCMS core]
     J-1([Configure webhook delivery])
     J-2([Resend or delete a failed delivery])
-    J-3([Receive a page event])
+    J-3([Receive a composition event])
   end
   admin --- J-1 & J-2
   J-2 --- site
@@ -66,9 +66,9 @@ flowchart LR
 | :-- | :-- | :-- | :-- |
 | J-1 | Configure webhook delivery | Administrator | |
 | J-2 | Resend or delete a failed delivery | Administrator, Consuming site | |
-| J-3 | Receive a page event | Consuming site | |
+| J-3 | Receive a composition event | Consuming site | |
 
-Sending events when a page is built is a scenario of building it: `components/` COMPONENTS.J-6b and COMPONENTS.J-6c.
+Sending events when a composition is built is a scenario of building it: `components/` COMPONENTS.J-6b and COMPONENTS.J-6c.
 
 ### Open findings
 
@@ -80,22 +80,22 @@ Sending events when a page is built is a scenario of building it: `components/` 
 
 ### The event
 
-#### WEBHOOKS.EVENT-1 · A page event
+#### WEBHOOKS.EVENT-1 · A composition event
 
-An event is an envelope (`signing.md` SIGNING.ENVELOPE-1) of the type `genoacms.pageWebhook.v1`, signed with the
+An event is an envelope (`signing.md` SIGNING.ENVELOPE-1) of the type `genoacms.compositionWebhook.v1`, signed with the
 current subordinate key (SIGNING.REGISTRY-7), whose payload has these members and no other:
 
 ```ts
-interface PageEvent {
-  event: 'page.built'
+interface CompositionEvent {
+  event: 'composition.built'
   deliveryId: string     // a random version 4 UUID (RFC 9562), lowercase
-  page: string           // the page's name (components.md COMPONENTS.PAGE-11)
+  composition: string           // the composition's name (components.md COMPONENTS.COMPOSITION-11)
   treeDigest: string     // EVENT-2
   sentAt: string         // ISO 8601 in UTC with milliseconds: when this envelope was signed
 }
 ```
 
-One build has one `deliveryId`, carried by the envelope sent to each of the page's URLs and by every
+One build has one `deliveryId`, carried by the envelope sent to each of the composition's URLs and by every
 resend of it (DELIVERY-3). Each envelope signed has its own `sentAt`.
 
 - Test: `packages/core/src/lib/script/webhooks/event.test.ts`, `packages/core/e2e/webhooks.test.ts`
@@ -106,7 +106,7 @@ resend of it (DELIVERY-3). Each envelope signed has its own `sentAt`.
 `treeDigest` is the SHA-256 of the UTF-8 bytes of the RFC 8785 canonical form of the payload of the
 tree the build wrote (`components.md` COMPONENTS.TREE-1), as 64 lowercase hexadecimal characters.
 
-- Test: `packages/core/src/lib/script/webhooks/event.test.ts`, `packages/sdk/src/verify/client.test.ts`, `packages/sdk/src/verify/pageEvent.test.ts`
+- Test: `packages/core/src/lib/script/webhooks/event.test.ts`, `packages/sdk/src/verify/client.test.ts`, `packages/sdk/src/verify/compositionEvent.test.ts`
 - Level: unit
 
 #### WEBHOOKS.EVENT-3 · The request
@@ -129,11 +129,11 @@ policy (`signing.md` SIGNING.POLICY-3) and the delivery settings (SETTINGS-2), a
 When the policy cannot be read, no request is sent and every URL fails with
 `security-policy/unreachable: <message>`; while it is damaged, with `security-policy/damaged`; and
 when the envelope cannot be signed, with `unsigned: <message>`. The first of these, in that order,
-is the reason. The list is first cut to its first 16 distinct URLs, as COMPONENTS.PAGE-18 bounds it: a URL
+is the reason. The list is first cut to its first 16 distinct URLs, as COMPONENTS.COMPOSITION-18 bounds it: a URL
 given twice is told once, and each URL after the 16th distinct one is sent nothing and fails with
 `too-many-urls`. Each URL is then checked by itself. A URL that has more than 2048 characters, does
 not parse as an absolute URL whose scheme is `https:` or `http:`, or has a user name or password
-(the rules of `components.md` COMPONENTS.PAGE-18) is sent nothing and fails with `invalid-url`. A URL whose
+(the rules of `components.md` COMPONENTS.COMPOSITION-18) is sent nothing and fails with `invalid-url`. A URL whose
 origin is not in the policy's `webhookOrigins` is sent nothing and fails with
 `origin-not-allowed: <origin>`. Every other URL is sent the envelope, all at once, each by itself:
 
@@ -153,7 +153,7 @@ fail with the reason of the last attempt
 Delivering answers `{ delivered: string[], failed: Array<{ url: string, reason: string }> }`, each
 list in the order of the URLs given, each distinct URL once, and throws for none of the failures this statement names.
 
-- Test: `packages/core/src/lib/script/webhooks/delivery.server.test.ts`, `packages/core/src/lib/script/webhooks/pageBuilt.server.test.ts`, `packages/core/e2e/webhooks.test.ts`
+- Test: `packages/core/src/lib/script/webhooks/delivery.server.test.ts`, `packages/core/src/lib/script/webhooks/compositionBuilt.server.test.ts`, `packages/core/e2e/webhooks.test.ts`
 - Level: unit, e2e
 
 #### WEBHOOKS.DELIVERY-2 · The delivery record
@@ -165,7 +165,7 @@ no record of that name exists:
 ```ts
 interface DeliveryRecord {
   deliveryId: string
-  event: { event: 'page.built', page: string, treeDigest: string }   // EVENT-1 without deliveryId and sentAt
+  event: { event: 'composition.built', composition: string, treeDigest: string }   // EVENT-1 without deliveryId and sentAt
   createdAt: string                                                  // ISO 8601: when the record was first written
   outstanding: Array<{ url: string, reason: string, at: string }>    // at: ISO 8601, when the reason was recorded
 }
@@ -173,7 +173,7 @@ interface DeliveryRecord {
 
 A record **matches** this statement when it is a JSON object with exactly these members: `deliveryId`
 a lowercase version 4 UUID (EVENT-1) equal to the file's name without `.json`; `event` an object with
-exactly `event`, equal to `page.built`, `page`, a non-empty string, and `treeDigest`, 64 lowercase
+exactly `event`, equal to `composition.built`, `composition`, a non-empty string, and `treeDigest`, 64 lowercase
 hexadecimal characters (EVENT-2); `createdAt` a string that `new Date(createdAt).toISOString()`
 returns unchanged; and `outstanding` a non-empty array of objects, each with exactly `url`, `reason`
 and `at`, strings, `at` of the same form as `createdAt`, and no two with the same `url`.
@@ -187,7 +187,7 @@ URL. A failure to write the record first sends nothing: every URL fails with
 `[genoacms:webhooks] delivery <deliveryId> ended but its record was not updated: <message>`, and
 leaves the answer as it is.
 
-- Test: `packages/core/src/lib/script/webhooks/pageBuilt.server.test.ts`, `packages/core/src/lib/script/webhooks/records.server.test.ts`
+- Test: `packages/core/src/lib/script/webhooks/compositionBuilt.server.test.ts`, `packages/core/src/lib/script/webhooks/records.server.test.ts`
 - Level: unit
 
 #### WEBHOOKS.DELIVERY-3 · Resending
@@ -296,7 +296,7 @@ integer, never 0. A submitted value of a declared setting is ignored.
 #### WEBHOOKS.SETTINGS-6 · Failed deliveries
 
 Under `Failed deliveries`, the screen lists every record of `.genoacms/webhooks/deliveries/`
-(DELIVERY-2), newest `createdAt` first: a card per record, headed by its page's name, showing its event,
+(DELIVERY-2), newest `createdAt` first: a card per record, headed by its composition's name, showing its event,
 its `deliveryId`, its `createdAt`, and each outstanding URL with its reason, and a button `Resend`
 that submits the form action `resend` with the field `deliveryId` (DELIVERY-3). The screen then shows
 `Delivered to every URL`, and the card leaves the list, or `Delivery failed for <failed> of <sent>
@@ -323,7 +323,7 @@ Read a decision's reasons before changing a statement it names.
 | :-- | :-- | :-- | :-- |
 | D-1 | The event is an envelope, verified as every other document is | EVENT-1, SIGNING.VERIFY-4 | [why](webhooks.background.md#d-1) |
 | D-2 | The event carries a digest of the tree, not the tree | EVENT-2 | [why](webhooks.background.md#d-2) |
-| D-3 | An origin is checked when the URL is set and again when anything is sent | DELIVERY-1, COMPONENTS.PAGE-18 | [why](webhooks.background.md#d-3) |
+| D-3 | An origin is checked when the URL is set and again when anything is sent | DELIVERY-1, COMPONENTS.COMPOSITION-18 | [why](webhooks.background.md#d-3) |
 | D-4 | A redirect is a failure, never followed | EVENT-3 | [why](webhooks.background.md#d-4) |
 | D-5 | One delivery has a total time, and its URLs are sent to at once | DELIVERY-1, SETTINGS-1 | [why](webhooks.background.md#d-5) |
 | D-6 | The record is written before the first request, and settled after the last | DELIVERY-2 | [why](webhooks.background.md#d-6) |
@@ -368,7 +368,7 @@ sequenceDiagram
   participant R as Consuming site
   A->>C: GET /configuration/webhooks
   C->>S: list .genoacms/webhooks/deliveries/
-  C-->>A: each failed delivery: page, event, deliveryId, URLs and reasons (SETTINGS-6)
+  C-->>A: each failed delivery: composition, event, deliveryId, URLs and reasons (SETTINGS-6)
   A->>C: Resend (?/resend deliveryId) (SETTINGS-6)
   C->>S: read the record (DELIVERY-3)
   C->>C: sign the event again: same deliveryId, new sentAt (DELIVERY-3, EVENT-1)
@@ -423,11 +423,11 @@ sequenceDiagram
   participant R as Consuming site
   participant S as Default bucket
   C->>R: POST, the event's envelope as JSON
-  R->>R: verifier.pageEvent: verify, read the event (SIGNING.VERIFY-4)
+  R->>R: verifier.compositionEvent: verify, read the event (SIGNING.VERIFY-4)
   R-->>C: 2xx
-  R->>S: verifier.pageTree(page), then pageTreeDigest(tree) (SIGNING.VERIFY-4, EVENT-2)
-  R->>R: the digest equals treeDigest: render the page
-  Note over R: a digest that differs means the page was built again since, the newer event follows
+  R->>S: verifier.compositionTree(composition), then compositionTreeDigest(tree) (SIGNING.VERIFY-4, EVENT-2)
+  R->>R: the digest equals treeDigest: render the composition
+  Note over R: a digest that differs means the composition was built again since, the newer event follows
 ```
 
 ### WEBHOOKS.J-3b · A forged or altered event is refused

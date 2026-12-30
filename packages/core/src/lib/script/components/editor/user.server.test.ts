@@ -23,10 +23,10 @@ import type { AuthContext } from '#lib/script/authorization/context.js'
 
 const calls: string[] = []
 
-vi.mock('../page/tree/dependents.server', async (importOriginal) => ({
-  ...await importOriginal<typeof import('../page/tree/dependents.server')>(),
+vi.mock('../composition/tree/dependents.server', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../composition/tree/dependents.server')>(),
   requireNoPublishedDependents: async () => {},
-  listPagesPinning: async () => []
+  listCompositionsPinning: async () => []
 }))
 
 vi.mock('./index', () => ({
@@ -38,7 +38,7 @@ vi.mock('./index', () => ({
 }))
 
 vi.mock('./editing.server', () => ({
-  saveComponentBody: async (uid: string, body: string) => {
+  saveComponentBody: async (uid: string, _target: string, body: string) => {
     calls.push(`save:${uid}:${body}`)
     return { historyLength: 1, futureLength: 0 }
   },
@@ -82,7 +82,7 @@ describe('every operation', () => {
     await expectDenied(() => editor.getUserComponent(nobody(), 'uid-1'))
     await expectDenied(() => editor.getUserComponentDefinition(nobody(), 'uid-1'))
     await expectDenied(() => editor.createUserComponent(nobody(), 'hero'))
-    await expectDenied(() => editor.saveUserComponentBody(nobody(), 'uid-1', 'return 1', 'v1'))
+    await expectDenied(() => editor.saveUserComponentBody(nobody(), 'uid-1', 'web-esmodule', 'return 1', 'v1'))
     await expectDenied(() => editor.undoUserComponentBody(nobody(), 'uid-1', 'v1'))
     await expectDenied(() => editor.redoUserComponentBody(nobody(), 'uid-1', 'v1'))
     await expectDenied(() => editor.getUserComponentDefinitionDepth(nobody(), 'uid-1'))
@@ -109,7 +109,7 @@ describe('reading', () => {
 
 describe('authoring', () => {
   it('COMPONENTS.CATALOG-11: writes the draft with components:code', async () => {
-    await editor.saveUserComponentBody(developer(), 'uid-1', 'return 1', 'v1')
+    await editor.saveUserComponentBody(developer(), 'uid-1', 'web-esmodule', 'return 1', 'v1')
     expect(calls).toEqual(['save:uid-1:return 1'])
   })
 
@@ -128,7 +128,7 @@ describe('authoring', () => {
 
   it('COMPONENTS.CATALOG-11: does not permit creating or destroying a component', async () => {
     // Existence is `components:register`. Holding the key to a component's source is not a licence
-    // to add components pages can be built on, or to destroy one every page depends on.
+    // to add components compositions can be built on, or to destroy one every composition depends on.
     await expectDenied(() => editor.createUserComponent(developer(), 'hero'))
     await expectDenied(() => editor.deleteUserComponent(developer(), component))
   })
@@ -145,6 +145,6 @@ describe('managing a component', () => {
     // Deleting destroys source, which is why it is not implied by `edit` — and managing existence
     // is not a way to read what a component does either.
     await expectDenied(() => editor.getUserComponentDefinition(manager(), 'uid-1'))
-    await expectDenied(() => editor.saveUserComponentBody(manager(), 'uid-1', 'return 1', 'v1'))
+    await expectDenied(() => editor.saveUserComponentBody(manager(), 'uid-1', 'web-esmodule', 'return 1', 'v1'))
   })
 })

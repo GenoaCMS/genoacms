@@ -1,7 +1,7 @@
 import type { WebhookSettings } from '@genoacms/config'
 import { governingPolicy } from '#lib/script/securityPolicy/policy.server.js'
-import { isWebhookURL, MAX_WEBHOOK_URLS } from '#lib/script/components/page/webhookURLs.js'
-import { signPageEvent, type PageEventBody, type SignedPageEvent } from './event'
+import { isWebhookURL, MAX_WEBHOOK_URLS } from '#lib/script/components/composition/webhookURLs.js'
+import { signCompositionEvent, type CompositionEventBody, type SignedCompositionEvent } from './event'
 import { deliverySettings } from './settings.server'
 
 interface DeliveryOutcome {
@@ -95,7 +95,7 @@ const outcomeOf = (results: Result[]): DeliveryOutcome => ({
 
 /** WEBHOOKS.DELIVERY-1, after the reads and the signing: checks each URL by itself, then sends to the rest at once. */
 async function deliverEvent (
-  envelope: SignedPageEvent,
+  envelope: SignedCompositionEvent,
   urls: string[],
   settings: WebhookSettings,
   origins: readonly string[],
@@ -124,8 +124,8 @@ async function allowedOrigins (): Promise<AllowedOrigins> {
 }
 
 /** WEBHOOKS.DELIVERY-1, whole: reads the policy, then the settings, then signs, then delivers; never throws. */
-async function sendPageEvent (
-  body: PageEventBody,
+async function sendCompositionEvent (
+  body: CompositionEventBody,
   deliveryId: string,
   urls: string[],
   sleep?: Sleep
@@ -134,14 +134,14 @@ async function sendPageEvent (
   const allowed = await allowedOrigins()
   if (!allowed.ok) return failEvery(urls, allowed.reason)
   const settings = await deliverySettings()
-  let envelope: SignedPageEvent
+  let envelope: SignedCompositionEvent
   try {
-    envelope = await signPageEvent(body, deliveryId)
+    envelope = await signCompositionEvent(body, deliveryId)
   } catch (error) {
     return failEvery(urls, `unsigned: ${messageOf(error)}`)
   }
   return await deliverEvent(envelope, urls, settings, allowed.origins, sleep)
 }
 
-export { postEvent, failEvery, deliverEvent, sendPageEvent }
+export { postEvent, failEvery, deliverEvent, sendCompositionEvent }
 export type { DeliveryOutcome, Sleep }

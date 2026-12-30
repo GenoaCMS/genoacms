@@ -45,7 +45,7 @@ afterEach(() => {
 
 describe('recording an entry', () => {
   it('ACTIVITY.RECORD-1, ACTIVITY.LOG-3: without a logging provider nothing is signed or written', async () => {
-    await recordActivity(person, 'page.build', { page: 'home' }, 'succeeded')
+    await recordActivity(person, 'composition.build', { composition: 'home' }, 'succeeded')
 
     expect(keyResolution.getCurrentSigningKey).not.toHaveBeenCalled()
   })
@@ -56,7 +56,7 @@ describe('recording an entry', () => {
     setLoggingAdapter({ write: async (record) => { await new Promise<void>(resolve => { release = resolve }); records.push(record) } })
 
     let settled = false
-    const recorded = recordActivity(person, 'page.build', { page: 'home' }, 'succeeded').then(() => { settled = true })
+    const recorded = recordActivity(person, 'composition.build', { composition: 'home' }, 'succeeded').then(() => { settled = true })
     await vi.waitFor(() => { expect(release).toBeDefined() })
     expect(settled).toBe(false)
     release()
@@ -64,8 +64,8 @@ describe('recording an entry', () => {
 
     expect(records).toHaveLength(1)
     const result = await verified(records[0])
-    expect(result).toMatchObject({ valid: true, payload: { actor: person, action: 'page.build', target: { page: 'home' }, outcome: 'succeeded' } })
-    expect(records[0].labels).toEqual({ action: 'page.build', subject: 'u1' })
+    expect(result).toMatchObject({ valid: true, payload: { actor: person, action: 'composition.build', target: { composition: 'home' }, outcome: 'succeeded' } })
+    expect(records[0].labels).toEqual({ action: 'composition.build', subject: 'u1' })
   })
 
   it('ACTIVITY.RECORD-5, ACTIVITY.LOG-3: a failing write logs to stderr without throwing or leaking email/token', async () => {
@@ -90,7 +90,7 @@ describe('recording an entry', () => {
         async () => await new Promise<void>((_resolve, reject) => { setTimeout(() => { reject(new Error('late')) }, 4_000) })
       ]) {
         setLoggingAdapter({ write })
-        const recorded = recordActivity(person, 'page.build', { page: 'home' }, 'succeeded')
+        const recorded = recordActivity(person, 'composition.build', { composition: 'home' }, 'succeeded')
         await vi.advanceTimersByTimeAsync(ACTIVITY_TIMEOUT_MS)
         await expect(recorded).resolves.toBeUndefined()
         await vi.advanceTimersByTimeAsync(2_000)
@@ -103,8 +103,8 @@ describe('recording an entry', () => {
     }
 
     expect(lines).toEqual([
-      '[genoacms:activity] unrecorded: page.build: activity/timeout',
-      '[genoacms:activity] unrecorded: page.build: activity/timeout'
+      '[genoacms:activity] unrecorded: composition.build: activity/timeout',
+      '[genoacms:activity] unrecorded: composition.build: activity/timeout'
     ])
     expect(unhandled).not.toHaveBeenCalled()
   })
@@ -114,19 +114,19 @@ describe('recording an entry', () => {
     vi.useFakeTimers()
     for (const ms of [2_999, 3_000]) {
       setLoggingAdapter({ write: async () => { await new Promise<void>(resolve => { setTimeout(resolve, ms) }) } })
-      const recorded = recordActivity(person, 'page.build', { page: 'home' }, 'succeeded')
+      const recorded = recordActivity(person, 'composition.build', { composition: 'home' }, 'succeeded')
       await vi.advanceTimersByTimeAsync(3_000)
       await recorded
     }
 
-    expect(lines).toEqual(['[genoacms:activity] unrecorded: page.build: activity/timeout'])
+    expect(lines).toEqual(['[genoacms:activity] unrecorded: composition.build: activity/timeout'])
   })
 
   it('ACTIVITY.LOG-3: a fast write leaves no timer', async () => {
     vi.useFakeTimers()
     setLoggingAdapter(recording().adapter)
 
-    await recordActivity(person, 'page.build', { page: 'home' }, 'succeeded')
+    await recordActivity(person, 'composition.build', { composition: 'home' }, 'succeeded')
 
     expect(vi.getTimerCount()).toBe(0)
   })
@@ -137,11 +137,11 @@ describe('recording an entry', () => {
     setLoggingAdapter(recording().adapter)
     vi.mocked(keyResolution.getCurrentSigningKey).mockImplementationOnce(async () => await new Promise(() => {}))
 
-    const recorded = recordActivity(person, 'page.build', { page: 'home' }, 'succeeded')
+    const recorded = recordActivity(person, 'composition.build', { composition: 'home' }, 'succeeded')
     await vi.advanceTimersByTimeAsync(3_000)
 
     await expect(recorded).resolves.toBeUndefined()
-    expect(lines).toEqual(['[genoacms:activity] unrecorded: page.build: activity/timeout'])
+    expect(lines).toEqual(['[genoacms:activity] unrecorded: composition.build: activity/timeout'])
   })
 
   it('ACTIVITY.RECORD-5: signing that rejects is logged, not thrown', async () => {
@@ -149,8 +149,8 @@ describe('recording an entry', () => {
     setLoggingAdapter(recording().adapter)
     vi.mocked(keyResolution.getCurrentSigningKey).mockRejectedValueOnce(new Error('signing/current-key-unavailable: k'))
 
-    await expect(recordActivity(person, 'page.build', { page: 'home' }, 'succeeded')).resolves.toBeUndefined()
+    await expect(recordActivity(person, 'composition.build', { composition: 'home' }, 'succeeded')).resolves.toBeUndefined()
 
-    expect(lines).toEqual(['[genoacms:activity] unrecorded: page.build: signing/current-key-unavailable: k'])
+    expect(lines).toEqual(['[genoacms:activity] unrecorded: composition.build: signing/current-key-unavailable: k'])
   })
 })

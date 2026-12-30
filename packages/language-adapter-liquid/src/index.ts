@@ -1,5 +1,5 @@
 import type {
-  CompilationRequest, CompilationResult, Diagnostic, LanguageAdapter
+  CompilationRequest, CompilationResult, Diagnostic, LanguageAdapter, SignaturePreview, SignatureRequest
 } from '@genoacms/internal/languageAdapter'
 import { readAndCheck } from './analyze.js'
 import { compilationFailed, unsupportedPlatform } from './diagnostics.js'
@@ -8,8 +8,11 @@ import { writeModule } from './write/index.js'
 
 const isFatal = (diagnostic: Diagnostic): boolean => diagnostic.severity === 'fatal'
 
-// LIQUID.ADAPTER-2, LIQUID.ADAPTER-4
-const compileBundle = async (request: CompilationRequest): Promise<CompilationResult> => {
+type Build = Omit<CompilationResult, 'platformBound'>
+
+const emitSignature = ({ shape }: SignatureRequest): SignaturePreview => signatureOf(shape)
+
+const build = async (request: CompilationRequest): Promise<Build> => {
   if (request.platform !== 'web-esmodule') return { diagnostics: [unsupportedPlatform(request.platform)] }
 
   const { template, diagnostics } = readAndCheck(request)
@@ -22,13 +25,16 @@ const compileBundle = async (request: CompilationRequest): Promise<CompilationRe
   }
 }
 
+// LIQUID.ADAPTER-2, LIQUID.ADAPTER-4, CONTRACT.LANGUAGE-2
+const compileBundle = async (request: CompilationRequest): Promise<CompilationResult> =>
+  ({ ...await build(request), platformBound: true })
+
 /** Analyzes and compiles components written as Liquid templates. */
 export function createLanguageAdapter (): LanguageAdapter {
   return {
     language: 'liquid',
-    platforms: ['web-esmodule'],
     analyze: request => ({ diagnostics: readAndCheck(request).diagnostics }),
-    emitSignature: signatureOf,
+    emitSignature,
     compileBundle
   }
 }

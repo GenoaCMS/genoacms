@@ -1,5 +1,5 @@
 import { query, getRequestEvent } from '$app/server'
-import { listUserPagesPinningComponent } from './componentHeader/user.server'
+import { listUserCompositionsPinningComponent } from './componentHeader/user.server'
 import { requireAuthContext } from '#lib/script/authorization/request.server.js'
 
 /**
@@ -7,9 +7,9 @@ import { requireAuthContext } from '#lib/script/authorization/request.server.js'
  *
  * ## Why a query and not part of a `load`
  *
- * Answering it reads **every published page tree** and verifies each one. That is the right price for
+ * Answering it reads **every published composition tree** and verifies each one. That is the right price for
  * a warning somebody is about to act on, and entirely the wrong price for opening the registrar: a
- * component's page would pay a full scan of the site on every visit, to show nothing at all most of
+ * component's composition would pay a full scan of the site on every visit, to show nothing at all most of
  * the time. So it is asked when a deletion dialog opens and not before.
  *
  * ## Why it lives in `#lib` rather than beside a route
@@ -25,17 +25,17 @@ import { requireAuthContext } from '#lib/script/authorization/request.server.js'
  * an empty list that means "you may not see this" is indistinguishable from one meaning "nothing
  * depends on it", and the two lead to opposite decisions.
  */
-export const pagesPinningComponent = query('unchecked', async (uid: string) => {
+export const compositionsPinningComponent = query('unchecked', async (uid: string) => {
   const ctx = requireAuthContext(getRequestEvent().locals) // ACCESS.CHECK-2
 
   try {
-    const dependents = await listUserPagesPinningComponent(ctx, uid)
+    const dependents = await listUserCompositionsPinningComponent(ctx, uid)
     return { status: 'success' as const, ...dependents }
   } catch (error) {
     return {
       status: 'fail' as const,
       text: error instanceof Error ? error.message : String(error),
-      pages: [],
+      compositions: [],
       unreadable: []
     }
   }

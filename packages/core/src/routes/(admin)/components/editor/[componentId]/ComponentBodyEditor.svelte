@@ -13,6 +13,7 @@
   import Undo from './Undo.svelte'
   import Redo from './Redo.svelte'
   import SaveComponent from './SaveComponent.svelte'
+  import TargetBar from './TargetBar.svelte'
 
   /**
    * Writing one component's code.
@@ -27,7 +28,7 @@
    * it too, and it signs the header as well as the code — so it belongs to the registrar, which is
    * the one surface both kinds share.
    *
-   * What is here is drafting, with the same lifecycle the registrar and the page editor have:
+   * What is here is drafting, with the same lifecycle the registrar and the composition editor have:
    * **edit, undo, redo, save**. That lifecycle is what replaced commits. Undo and redo step through
    * *saved* states, so they are only as useful as the saves are deliberate — which is why the
    * autosave went with them.
@@ -35,13 +36,17 @@
   interface Props {
     component: { uid: string, name: string }
     definition: ComponentDefinition
+    // COMPONENTS.CODE-7
+    target: string
+    targets: string[]
+    addable: string[]
     signature: SignaturePreview
     /** COMPONENTS.HISTORY-2: the version the definition was read at, advanced by each save. */
     version: string
     historyLength: number
     futureLength: number
   }
-  const { component, definition, signature, version: loadedVersion, historyLength, futureLength }: Props = $props()
+  const { component, definition, target, targets, addable, signature, version: loadedVersion, historyLength, futureLength }: Props = $props()
 
   untrack(() => activityTracker.add({
     type: 'componentCode',
@@ -57,8 +62,8 @@
    * and typing it back again, which a flag set on every keystroke would not — and that matters here
    * because the comparison also decides whether undo is allowed to run.
    */
-  let body = $state(untrack(() => definition.body))
-  let saved = $state(untrack(() => definition.body))
+  let body = $state(untrack(() => definition.targets[target].body))
+  let saved = $state(untrack(() => definition.targets[target].body))
 
   /**
    * How deep the history runs, kept locally because saving does not reload the page.
@@ -94,10 +99,11 @@
     <!-- Undo, redo and save all write the stored body, so all three ride on the permission that
          reaches source. Ordered as they are performed, matching the registrar's own panel. -->
     <PermissionGate permission="components:code">
-      <Undo historyLength={depth.historyLength} {unsaved} {version} />
-      <Redo futureLength={depth.futureLength} {unsaved} {version} />
+      <Undo historyLength={depth.historyLength} {unsaved} {version} {target} />
+      <Redo futureLength={depth.futureLength} {unsaved} {version} {target} />
       <SaveComponent
         uid={component.uid}
+        {target}
         {body}
         {unsaved}
         {version}
@@ -110,6 +116,10 @@
     </PermissionGate>
   {/snippet}
 </TopPanel>
+
+<PermissionGate permission="components:code">
+  <TargetBar uid={component.uid} {target} {targets} {addable} {unsaved} {version} />
+</PermissionGate>
 
 <!-- The signature sits above the body it wraps, in reading order: an author sees what they are
      given before what they are to write with it. -->

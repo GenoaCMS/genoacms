@@ -12,11 +12,11 @@
     </TopPanel>
 
     <!-- In the order the work is done: a component is registered, then coded, then built into
-         a page. -->
+         a composition. -->
     <HubGrid>
         <CardLink href="/components/registrar" icon="boxes" text="Component registrar" />
         <CardLink href="/components/editor" icon="code-square" text="Component editor" />
-        <CardLink href="/components/pages" icon="grid-1x2" text="Build pages" />
+        <CardLink href="/components/compositions" icon="grid-1x2" text="Build compositions" />
     </HubGrid>
 
 </div>

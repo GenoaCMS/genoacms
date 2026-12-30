@@ -13,15 +13,15 @@ import corePackage from '../../../../package.json'
 vi.mock('#lib/script/storage/providers.server.js', async () => (await import('#lib/script/testing/memoryStorage.js')).memoryProviders)
 
 const TOOLS = [
-  'list_components', 'get_component', 'create_component', 'update_component', 'get_component_source', 'save_component_source',
-  'publish_component', 'delete_component', 'list_pages', 'get_page', 'create_page', 'add_node', 'set_values', 'move_node',
-  'remove_node', 'set_preview_url', 'set_webhook_urls', 'build_page', 'delete_page',
+  'list_components', 'get_component', 'create_component', 'update_component', 'get_component_source', 'save_component_source', 'remove_component_target',
+  'publish_component', 'delete_component', 'list_compositions', 'get_composition', 'create_composition', 'add_node', 'set_values', 'move_node',
+  'remove_node', 'set_preview_url', 'set_webhook_urls', 'build_composition', 'delete_composition',
   'list_collections', 'get_collection', 'list_documents', 'get_document', 'create_document', 'update_document', 'delete_document',
   'list_buckets', 'list_directory', 'get_object', 'upload_object', 'move_object', 'delete_object', 'create_directory',
   'move_directory', 'delete_directory'
 ]
 
-const agent = principal(['pages:read'], 'agent:site-builder')
+const agent = principal(['compositions:read'], 'agent:site-builder')
 const nobody = principal([], 'agent:nobody')
 
 function stubRegistry (handler: Tool['handler']): Tool[] {
@@ -78,7 +78,7 @@ const REFUSAL_CODES = [
 const MESSAGE_CODES = ['collection/unverifiable', 'collection/unsearchable-field', 'security-policy/damaged']
 const LISTED_CODES = [...REFUSAL_CODES, ...SIGNING_CODES, ...MESSAGE_CODES]
 const UNLISTED_LOOKALIKES = [
-  'storage/delete-failed', 'storage/access-denied', 'storage/exists', 'bucket/not-found', 'pages/no-such-page',
+  'storage/delete-failed', 'storage/access-denied', 'storage/exists', 'bucket/not-found', 'compositions/no-such-composition',
   'documents/invalid', 'database/unsupported-query', 'conflict/modified-since', 'secrets/missing', 'tools/failed'
 ]
 
@@ -222,7 +222,7 @@ describe('the MCP protocol', () => {
     expect(succeeded.result.content[0].type).toBe('text')
     expect(JSON.parse(succeeded.result.content[0].text)).toEqual({ echoed: 'hi', subject: 'agent:site-builder' })
 
-    const denial = new PermissionDeniedError('agent:site-builder', 'pages:structure_edit')
+    const denial = new PermissionDeniedError('agent:site-builder', 'compositions:structure_edit')
     const refused = await request('tools/call', { name: 'echo', arguments: { text: 'hi' } }, agent, stubRegistry(async () => { throw denial }))
     expect(refused.result.isError).toBe(true)
     expect(refused.result.content).toEqual([{ type: 'text', text: denial.message }])
@@ -364,9 +364,9 @@ describe('the MCP protocol', () => {
   it('AGENT.ENDPOINT-4: a refusal is not logged as a failure', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
 
-    const outcome = await outcomeOf(throwing(new ConflictError('page home', '12')))
+    const outcome = await outcomeOf(throwing(new ConflictError('composition home', '12')))
 
-    expect(outcome).toMatchObject({ isError: true, text: 'conflict/modified-since: page home has changed since version 12; read it again.' })
+    expect(outcome).toMatchObject({ isError: true, text: 'conflict/modified-since: composition home has changed since version 12; read it again.' })
     expect(logged).not.toHaveBeenCalled()
   })
 })

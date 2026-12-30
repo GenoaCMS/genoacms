@@ -5,7 +5,7 @@ import { loadModule, entryFunction } from './module.js'
  * Loading and reaching into a verified module.
  *
  * Everything here runs on code whose signature, pin and platform have already been checked. What is
- * left is whether it evaluates and whether it exports what the page expects to call — two ways a
+ * left is whether it evaluates and whether it exports what the composition expects to call — two ways a
  * perfectly genuine artifact still cannot be run.
  */
 
@@ -19,7 +19,7 @@ describe('loading a module', () => {
 
   it('SDK.RENDER-2: reports a module that throws while evaluating, rather than raising', async () => {
     // A verified artifact is still code that can be wrong. One component's mistake must not become
-    // the whole page's exception.
+    // the whole composition's exception.
     const loaded = await loadModule('throw new Error("boom")')
 
     expect(loaded.ok).toBe(false)

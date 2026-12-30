@@ -36,6 +36,8 @@ interface Host {
   language: (language: string) => Promise<LanguageAdapter>
   /** The languages the configured adapters declare, in config order. Constructs nothing: `language(name)` does. */
   readonly languages: readonly string[]
+  /** The platforms the adapter of `language` declares, in its order. Constructs nothing. */
+  platformsOf: (language: string) => readonly string[]
   secrets: () => Promise<SecretsAdapter>
   /** HOST.SERVICE-9: the one logging provider, or `undefined` without the `logging` stanza. */
   logging: () => Promise<LoggingAdapter | undefined>
@@ -180,6 +182,9 @@ function createHost (options: HostOptions): Host {
     return found
   }
 
+  // HOST.SERVICE-10
+  const platformsOf = (name: string): readonly string[] => languageEntry(name).platforms
+
   // HOST.SERVICE-5
   async function instantiateLanguage ({ language, path, entry }: LanguageEntry): Promise<LanguageAdapter> {
     const adapter = await instantiate<LanguageAdapter>(entry, path, language, [], deps)
@@ -218,6 +223,7 @@ function createHost (options: HostOptions): Host {
     authentication: async provider => await construct<AuthenticationAdapter>('authentication', provider),
     language,
     get languages () { return configuredLanguages() },
+    platformsOf,
     secrets,
     logging,
     storageForBucket,

@@ -22,13 +22,13 @@ const DOCUMENT_TYPES = [
   'genoacms.session.v1',
   'genoacms.pendingSignIn.v1',
   'genoacms.componentPublication.v1',
-  'genoacms.pageTree.v1',
-  'genoacms.pageDraft.v1',
+  'genoacms.compositionTree.v1',
+  'genoacms.compositionDraft.v1',
   'genoacms.previewGrant.v1',
   'genoacms.collectionDefinition.v1',
   'genoacms.agents.v1',
   'genoacms.activityEntry.v1',
-  'genoacms.pageWebhook.v1',
+  'genoacms.compositionWebhook.v1',
   'genoacms.webhookSettings.v1',
   'genoacms.passkeys.v1'
 ] as const

@@ -8,18 +8,18 @@ const ORIGIN_ERROR = 'preview origin must be an origin such as https://cms.examp
 
 /** Where drafts are accepted from. */
 interface PreviewOptions {
-  /** The origin of the page editor's window, such as `https://cms.example.com`. */
+  /** The origin of the composition editor's window, such as `https://cms.example.com`. */
   origin: string
 }
 
-/** What the page editor posts to a site, and what the site posts back. */
+/** What the composition editor posts to a site, and what the site posts back. */
 type PreviewMessage =
   | { protocol: typeof PROTOCOL, kind: 'draft', id: string, draft: unknown, grant: unknown }
-  | { protocol: typeof PROTOCOL, kind: 'highlight', page: string, nodeUid: string | null }
-  | { protocol: typeof PROTOCOL, kind: 'ready', page: string }
+  | { protocol: typeof PROTOCOL, kind: 'highlight', composition: string, nodeUid: string | null }
+  | { protocol: typeof PROTOCOL, kind: 'ready', composition: string }
   | { protocol: typeof PROTOCOL, kind: 'accepted', id: string }
   | { protocol: typeof PROTOCOL, kind: 'refused', id: string, reason: string }
-  | { protocol: typeof PROTOCOL, kind: 'select', page: string, nodeUid: string }
+  | { protocol: typeof PROTOCOL, kind: 'select', composition: string, nodeUid: string }
 
 type DraftMessage = Extract<PreviewMessage, { kind: 'draft' }>
 type HighlightMessage = Extract<PreviewMessage, { kind: 'highlight' }>
@@ -55,13 +55,13 @@ const isDraftMessage = (data: unknown): data is DraftMessage => {
 const sendingTo = (framed: Window, origin: string): Send =>
   message => { framed.parent.postMessage(message, origin) }
 
-const announcingWith = (send: Send) => (page: string): void => {
-  send({ protocol: PROTOCOL, kind: 'ready', page })
+const announcingWith = (send: Send) => (composition: string): void => {
+  send({ protocol: PROTOCOL, kind: 'ready', composition })
 }
 
 const isHighlightMessage = (data: unknown): data is HighlightMessage => {
   const message = data as Partial<HighlightMessage> | null | undefined
-  return message?.protocol === PROTOCOL && message.kind === 'highlight' && typeof message.page === 'string' &&
+  return message?.protocol === PROTOCOL && message.kind === 'highlight' && typeof message.composition === 'string' &&
     (message.nodeUid === null || typeof message.nodeUid === 'string')
 }
 
@@ -93,14 +93,14 @@ const announceShown = (board: DraftBoard, announce: (name: string) => void): (()
 /** What an open channel offers its owner. */
 interface OpenChannel {
   close: () => void
-  /** SDK.PREVIEW-5: tells the editor which node of `page` the visitor chose. */
-  select: (page: string, nodeUid: string) => void
+  /** SDK.PREVIEW-5: tells the editor which node of `composition` the visitor chose. */
+  select: (composition: string, nodeUid: string) => void
 }
 
 const noChannel: OpenChannel = { close: () => {}, select: () => {} }
 
-const selectingWith = (send: Send, isOpen: () => boolean) => (page: string, nodeUid: string): void => {
-  if (isOpen()) send({ protocol: PROTOCOL, kind: 'select', page, nodeUid })
+const selectingWith = (send: Send, isOpen: () => boolean) => (composition: string, nodeUid: string): void => {
+  if (isOpen()) send({ protocol: PROTOCOL, kind: 'select', composition, nodeUid })
 }
 
 const closingWith = (steps: Array<() => void>, finish: () => void): (() => void) => {
@@ -123,9 +123,9 @@ const openIn = (framed: Window, accepting: ChannelAccepting, origin: string): Op
   const remembering = { ...accepting, documents: rememberingDocuments(accepting.documents) }
   const inspector: Inspector = attachPreviewInspector({ board: accepting.board, select })
   const answer = answeringWith({ ...remembering, isOpen: () => open }, send)
-  const highlight = ({ page, nodeUid }: HighlightMessage): void => {
-    inspector.highlight(page, nodeUid)
-    accepting.selection.highlight(page, nodeUid)
+  const highlight = ({ composition, nodeUid }: HighlightMessage): void => {
+    inspector.highlight(composition, nodeUid)
+    accepting.selection.highlight(composition, nodeUid)
   }
   const unlisten = listenTo(framed, messagesFrom(framed, origin, { draft: answer, highlight }))
   const unhook = announceShown(accepting.board, announcingWith(send))

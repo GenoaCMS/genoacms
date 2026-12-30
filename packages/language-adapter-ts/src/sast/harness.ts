@@ -95,6 +95,7 @@ const harnessFor = (analyze: Analyze) => {
     const result = await analyze({
       body,
       shape: shape ?? defaultShape(),
+      platform: 'web-esmodule',
       fetchOrigins: fetchOrigins ?? []
     })
     return result.diagnostics

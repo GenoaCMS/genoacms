@@ -7,6 +7,9 @@ import type {
 import type { GuardCeilings } from '@genoacms/internal/guards'
 import { budgetsFrom } from '@genoacms/internal/guards'
 import { getLanguageAdapter } from '#lib/script/components/language.server.js'
+import { host } from '#lib/script/host.server.js'
+import type { ExecutableEncoding } from '#lib/script/components/publication/payload.js'
+import { unknownTarget } from './targets'
 import { ComponentCodeError } from './errors'
 import { raiseFatal } from './diagnostics'
 
@@ -28,35 +31,13 @@ import { raiseFatal } from './diagnostics'
  */
 
 /**
- * The platform to build for.
- *
- * Taken from the adapter rather than named here, because which targets exist is a property of the
- * language: a compiler emitting bytecode has nothing to say about `web-esmodule`. An adapter that
- * declares none is misconfigured, and saying so is better than emitting an artifact labeled with a
- * platform nothing asked for.
- */
-const soleTargetOf = (
-  language: string,
-  platforms: readonly ExecutablePlatform[]
-): ExecutablePlatform => {
-  const [platform] = platforms
-  if (platform === undefined) {
-    throw new ComponentCodeError(
-      'no-platform',
-      `The adapter for '${language}' declares no platform to compile for`
-    )
-  }
-  return platform
-}
-
-/**
  * Compiles the source, or refuses the commit.
  *
  * A result with no code and no fatal diagnostic would be a silent failure — the pipeline would sign
  * `undefined` and publish an artifact with nothing in it — so the absence is treated as fatal in its
  * own right rather than trusted to have been explained.
  */
-const compiledCode = (language: string, result: CompilationResult): string => {
+const compiledCode = (language: string, result: CompilationResult): string | Uint8Array => {
   raiseFatal(result.diagnostics)
   if (result.executableCode === undefined) {
     throw new ComponentCodeError(
@@ -67,9 +48,17 @@ const compiledCode = (language: string, result: CompilationResult): string => {
   return result.executableCode
 }
 
+// COMPONENTS.PUBLICATION-4
+const encoded = (code: string | Uint8Array): Pick<CompiledComponent, 'executableCode' | 'encoding'> =>
+  typeof code === 'string'
+    ? { executableCode: code, encoding: 'text' }
+    : { executableCode: Buffer.from(code).toString('base64'), encoding: 'base64' }
+
 interface CompiledComponent {
   platform: ExecutablePlatform
   executableCode: string
+  encoding: ExecutableEncoding
+  platformBound: boolean
   /** What the bundle was built against, handed back so the publication records what it compiled in. */
   ceilings: GuardCeilings
 }
@@ -78,17 +67,17 @@ const compileComponentBody = async (
   language: string,
   body: string,
   shape: ComponentShape,
+  platform: ExecutablePlatform,
   ceilings: GuardCeilings,
   fetchOrigins: readonly string[]
 ): Promise<CompiledComponent> => {
   const adapter = await getLanguageAdapter(language)
-  const platform = soleTargetOf(language, adapter.platforms)
   // The one place a ceiling becomes a budget. Returned alongside the code so that what is recorded
   // in the publication is the same object that was compiled into it.
   const result = await adapter.compileBundle({
     body, shape, platform, ceilings: budgetsFrom(ceilings), fetchOrigins
   })
-  return { platform, executableCode: compiledCode(language, result), ceilings }
+  return { platform, ...encoded(compiledCode(language, result)), platformBound: result.platformBound, ceilings }
 }
 
 /**
@@ -106,12 +95,19 @@ const analyzeComponentBody = async (
   language: string,
   body: string,
   shape: ComponentShape,
+  platform: ExecutablePlatform,
   fetchOrigins: readonly string[]
 ): Promise<Diagnostic[]> => {
   const adapter = await getLanguageAdapter(language)
-  const { diagnostics } = await adapter.analyze({ body, shape, fetchOrigins })
+  const { diagnostics } = await adapter.analyze({ body, shape, platform, fetchOrigins })
   raiseFatal(diagnostics)
   return diagnostics.filter(one => one.severity === 'warning')
+}
+
+// COMPONENTS.CODE-7
+const refusedSignature = (platform: ExecutablePlatform): SignaturePreview => {
+  const { message } = unknownTarget(platform)
+  return { text: '', diagnostics: [{ type: 'language-rule', severity: 'fatal', rule: 'unknown-target', message }] }
 }
 
 /**
@@ -127,10 +123,13 @@ const analyzeComponentBody = async (
  */
 const signatureFor = async (
   language: string,
-  shape: ComponentShape
+  shape: ComponentShape,
+  platform: ExecutablePlatform
 ): Promise<SignaturePreview> => {
+  // COMPONENTS.CODE-7
+  if (!host.platformsOf(language).includes(platform)) return refusedSignature(platform)
   const adapter = await getLanguageAdapter(language)
-  return await adapter.emitSignature(shape)
+  return await adapter.emitSignature({ shape, platform })
 }
 
 export {

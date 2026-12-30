@@ -21,6 +21,8 @@
 		"demo:clean": "node demo/demo.ts clean",
 		"demo:site": "node demo/site.ts publish",
 		"demo:site:clean": "node demo/site.ts clean",
+		"demo:game": "node demo/game.ts publish",
+		"demo:game:clean": "node demo/game.ts clean",
 		"dev": "pnpm run adapters && vite dev --host",
 		"build": "pnpm run adapters && GENOA_MODE=development vite build",
 		"build:genoa": "vite build --config genoa.vite.config.ts",

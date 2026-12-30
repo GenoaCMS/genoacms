@@ -15,7 +15,7 @@ first (CATALOG-1, HISTORY-1).** The history is a list of deep-diff steps beside 
 *Why:* the description is what gets published and signed, and must not carry the author's
 afternoon. With no transaction across two objects, writing the description first means a failure
 loses undo depth, not correctness.
-*Cost:* pages still store their history inline in the entry, so their two halves are one object.
+*Cost:* compositions still store their history inline in the entry, so their two halves are one object.
 
 ### D-5
 
@@ -50,7 +50,7 @@ leaves an unreferenced document behind.
 
 **No change, no publication (PUBLICATION-2).** A publication needs the description's digest, the body,
 or the signature the body is wrapped in to differ from the last publication.
-*Why:* a publication is a signed, permanent artifact and a new pin for pages; one that says nothing
+*Why:* a publication is a signed, permanent artifact and a new pin for compositions; one that says nothing
 new is noise in the audit trail.
 *Cost:* the signature is compared by the adapter's emitted text, so an adapter changing its output
 makes every dynamic component publishable again.
@@ -76,7 +76,39 @@ language; a second emitter in core would drift from the one that compiles.
 **A dynamic component's language is chosen when it is created, and never changes (CODE-6).**
 *Why:* a body in one language is no body in another, and neither is any step of its history. The kind of a component is
 fixed for the same reason.
-*Cost:* whoever chose the wrong language creates the component again, and places it again on its pages.
+*Cost:* whoever chose the wrong language creates the component again, and places it again on its compositions.
+
+### D-49
+
+**A component is built for several targets, each from a body of its own (CODE-7, CODE-8, PUBLICATION-8).**
+
+```text
+Ghost skin        attributes: color, size          shared by both
+  web-esmodule    const c = dom.element('canvas')  …
+  wasm            const pixels = new Uint8Array(…) …
+```
+
+*Why:* U-29. A body for the web makes DOM nodes, so it would almost never compile for `wasm`. With shared attributes, an editor fills in one
+set of fields, and each consumer gets the build it can run.
+*Cost:* the bodies can drift apart, and nothing compares what they show. One mistake in one target keeps the others from being published, so that a
+publication never lacks a target it says it has. A component published before has to be published again, and
+its undo history is lost. Its code stays (U-32).
+
+### D-52
+
+**The rules for TypeScript stop mistakes and direct use. Whoever needs more uses Liquid (CODE-11, CODE-12).**
+
+```ts
+self.location.href                          // refused: self is not on the list
+const reach = (() => 0)['constr' + 'uctor']  // not refused: no rule sees a name that is not written
+```
+
+*Why:* a list of refused names always misses some, as F-56 shows, and each browser adds more. A list of allowed names misses none. It is also
+short enough to read. But no list sees a name that is put together while the component runs. To refuse that, every `list[key]` would have to be refused too, and much
+ordinary code with it. A template in Liquid cannot express any of it (`language-adapter-liquid.md` LIQUID.ADAPTER-6), so the stronger guarantee is there already,
+as a choice of the component's language (CODE-6). The author decided so on 2026-12-27.
+*Cost:* the permission to write a component in TypeScript means trusting that person with the pages that show it. A name the list lacks needs a new release of
+the adapter, and a component that used one has to be corrected before it is published again.
 
 ## Closed findings
 
@@ -91,3 +123,8 @@ fixed for the same reason.
 | F-30 | **A slot could offer components its `items.enum` excludes, or hide the ones it lists, and no test would notice (PUBLICATION-7).** `getPossibleSubcomponents` in `Components.svelte` was untested at every level. Found 2026-12-10 by the falsification audit of RFC-0054 (S-1). | fixed, RFC-0054 (`e21aecff`) |
 | F-31 | **The page editor could swallow a failed composable-components listing into an empty list, showing `<NothingToCompose />` instead of the error, and no test would notice (PUBLICATION-7).** No test checked that a failed publications listing reaches the page as a rejected `composableComponents` promise. Found 2026-12-10 by the falsification audit of RFC-0054 (S-1). | fixed, RFC-0054 (`e21aecff`) |
 | F-33 | **A slot with `items.enum: []` could accept no component, or match `items.enum` by name prefix, and no test would notice (PUBLICATION-7, CATALOG-3).** The F-30 browser test checked absent `enum`, `['Hero', 'Card']`, and `['Unknown']`, omitting `[]` and prefix-sharing names. Found 2026-12-10 by the falsification re-audit of RFC-0054 (S-2). | fixed, RFC-0054 (`e0258434`) |
+| F-52 | *History.* **A body saved while its component is being published is lost.** Breaks HISTORY-2, by which nothing is overwritten unnoticed. Publishing reads the definition, analyzes and compiles, and then writes back the definition it read, with no condition on its version. The step stays in the history, but the body is gone from the definition. Found 2026-12-27 by reading `advanceDefinition` while checking RFC-0096. | fixed, RFC-0096 (`7584051c`) |
+| F-53 | *History.* **Code of a component can run without any limit.** Breaks nothing stated: no statement says what the limits are put into. The TypeScript adapter puts them into the entry function. A body that closes that function with a `}` of its own can declare functions after it, and a loop in one of those is not counted: a browser hangs, though the policy sets a ceiling. The security rules (`SAST`) do read that code. It takes the permission to write components. Found 2026-12-27 by a trial before RFC-0098. | fixed, RFC-0098 (`a26a8985`) |
+| F-54 | *History.* **Some calls inside a component cost nothing.** Breaks nothing stated. The TypeScript adapter counts functions and methods, and leaves out getters, setters, constructors, the first values of fields, and the defaults of parameters. A getter that reads itself twice, 40 levels deep, holds the browser as an endless loop would. It takes the permission to write components. Found 2026-12-27 by an independent check of RFC-0098. | fixed, RFC-0098 (`a26a8985`) |
+| F-56 | *Publication.* **Code of a component for the web can still reach the page around it, and run without any limit.** Breaks the purpose of the security rules (`SAST-01`, `SAST-02`, `SAST-05`), which no document lists yet. They refuse names one by one, such as `window` and `eval`, and miss others for the same things: `self`, `top`, `parent`, `frames`, `cookieStore`, `sessionStorage`, `location`. So `self['ev' + 'al']('…')` is published and runs. `WebAssembly` is missing too: a loop in its bytes spends nothing. It takes the permission to write components. Older than RFC-0098. Found 2026-12-27 by its second independent check. The author decided the same day: a list of the names a component may use replaces the lists of refused ones, in an RFC of its own after RFC-0100. | fixed, RFC-0101 (`0a93c15a`) |
+| F-57 | *Publication.* **A component that only compares a value it was given could not be published.** Breaks the purpose of the security rule `SAST-11`, which no document lists yet. The TypeScript adapter took each operator ending in `=` for a write, so `passthrough.count !== 1` was refused, and `<=` too. Older than RFC-0100. Found 2026-12-27 while writing the skins of the game in C. | fixed (`8206ec64`) |

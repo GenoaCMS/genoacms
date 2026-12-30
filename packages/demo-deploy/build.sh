@@ -20,11 +20,11 @@ public="$here/public"
 functions="$here/functions"
 
 : "${VITE_GENOACMS_ROOT_PUBLIC_KEY:?set it to the instance root anchor, from Configuration -> Keys}"
-: "${VITE_GENOACMS_PAGE:=siteHome}"
+: "${VITE_GENOACMS_COMPOSITION:=siteHome}"
 : "${VITE_GENOACMS_CMS_ORIGIN:=}"
 : "${GENOACMS_BUCKET:=genoacms}"
 # Exported even when empty, so that a demo's local `.env` cannot turn the preview on in a deploy.
-export VITE_GENOACMS_ROOT_PUBLIC_KEY VITE_GENOACMS_PAGE VITE_GENOACMS_CMS_ORIGIN
+export VITE_GENOACMS_ROOT_PUBLIC_KEY VITE_GENOACMS_COMPOSITION VITE_GENOACMS_CMS_ORIGIN
 
 # Each demo is its own site, so each fetches from its own origin at the root. No base path, and
 # nothing cross-origin.

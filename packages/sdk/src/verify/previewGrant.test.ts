@@ -39,11 +39,11 @@ const MALFORMED: ReadonlyArray<[unknown, string]> = [
   ['a grant', 'payload'],
   [null, 'payload'],
   [[grantPayload()], 'payload'],
-  [without('page'), 'payload'],
+  [without('composition'), 'payload'],
   [without('expiresAt'), 'payload'],
   [{ ...grantPayload(), extra: 1 }, 'payload'],
-  [grantPayload({ page: '' }), 'page'],
-  [grantPayload({ page: 5 }), 'page'],
+  [grantPayload({ composition: '' }), 'composition'],
+  [grantPayload({ composition: 5 }), 'composition'],
   [grantPayload({ alg: 'SLH-DSA-SHA2-128s' }), 'alg'],
   [grantPayload({ publicKey: keys.toBase64(new Uint8Array(10)) }), 'publicKey'],
   [grantPayload({ publicKey: nonCanonicalPublicKey() }), 'publicKey'],
@@ -62,7 +62,7 @@ describe('reading a preview grant', () => {
     expect(GRANT_DOCUMENT).toBe('genoacms.previewGrant.v1')
     expect(await readGrant(signedGrant())).toMatchObject({
       valid: true,
-      value: { page: 'home', alg: 'ML-DSA-65', keyId: ephemeralId, issuedAt: SIGNED_AT, expiresAt: SIGNED_AT + GRANT_TTL_MS }
+      value: { composition: 'home', alg: 'ML-DSA-65', keyId: ephemeralId, issuedAt: SIGNED_AT, expiresAt: SIGNED_AT + GRANT_TTL_MS }
     })
 
     for (const [payload, what] of MALFORMED) {
@@ -73,24 +73,24 @@ describe('reading a preview grant', () => {
     expect(await readGrant(signedGrant({ expiresAt: SIGNED_AT + MAXIMUM_TTL_MS + 1 }))).toEqual({ valid: false, reason: 'preview-grant-ttl-exceeded' })
     expect(await readGrant(signedGrant(), SIGNED_AT + GRANT_TTL_MS - 1)).toMatchObject({ valid: true })
     expect(await readGrant(signedGrant(), SIGNED_AT + GRANT_TTL_MS)).toEqual({ valid: false, reason: 'preview-grant-expired' })
-    expect(await readGrant(signed('genoacms.pageDraft.v1', grantPayload()))).toMatchObject({ valid: false })
+    expect(await readGrant(signed('genoacms.compositionDraft.v1', grantPayload()))).toMatchObject({ valid: false })
   }, SIGNING_MS)
 
-  it('SDK.PREVIEW-4, SDK.PREVIEW-1: verifier.pageDraft requires grant and refuses expired, wrong-page, or mismatched-key drafts', async () => {
+  it('SDK.PREVIEW-4, SDK.PREVIEW-1: verifier.compositionDraft requires grant and refuses expired, wrong-composition, or mismatched-key drafts', async () => {
     const verifier = verifierOf()
     const draft = delegatedDraft(TREE)
 
-    expect(await verifier.pageDraft(draft, signedGrant(), NOW)).toMatchObject({ valid: true, value: { name: 'home' } })
+    expect(await verifier.compositionDraft(draft, signedGrant(), NOW)).toMatchObject({ valid: true, value: { name: 'home' } })
 
-    expect(await verifier.pageDraft(delegatedDraft(TREE, { name: 'about' }), signedGrant(), NOW))
-      .toEqual({ valid: false, reason: "preview-grant-wrong-page: 'about'" })
-    expect(await verifier.pageDraft(delegatedDraft(TREE, {}, otherEphemeral), signedGrant(), NOW))
+    expect(await verifier.compositionDraft(delegatedDraft(TREE, { name: 'about' }), signedGrant(), NOW))
+      .toEqual({ valid: false, reason: "preview-grant-wrong-composition: 'about'" })
+    expect(await verifier.compositionDraft(delegatedDraft(TREE, {}, otherEphemeral), signedGrant(), NOW))
       .toEqual({ valid: false, reason: 'preview-grant-key-mismatch' })
-    expect(await verifier.pageDraft(draft, signedGrant(), SIGNED_AT + GRANT_TTL_MS))
+    expect(await verifier.compositionDraft(draft, signedGrant(), SIGNED_AT + GRANT_TTL_MS))
       .toEqual({ valid: false, reason: 'preview-grant-expired' })
-    expect(await verifier.pageDraft(draft, undefined, NOW)).toMatchObject({ valid: false })
-    expect(await verifier.pageDraft(draft, null, NOW)).toMatchObject({ valid: false })
-    expect(await verifier.pageDraft(signed('genoacms.pageDraft.v1', { draft: true, name: 'home', signedAt: SIGNED_AT, root: TREE as unknown as JsonValue }), signedGrant(), NOW))
+    expect(await verifier.compositionDraft(draft, undefined, NOW)).toMatchObject({ valid: false })
+    expect(await verifier.compositionDraft(draft, null, NOW)).toMatchObject({ valid: false })
+    expect(await verifier.compositionDraft(signed('genoacms.compositionDraft.v1', { draft: true, name: 'home', signedAt: SIGNED_AT, root: TREE as unknown as JsonValue }), signedGrant(), NOW))
       .toMatchObject({ valid: false })
   }, SIGNING_MS)
 })
@@ -106,11 +106,11 @@ describe('caching verified grants', () => {
     const grant = signedGrant()
     const draft = delegatedDraft(TREE)
 
-    expect(await verifier.pageDraft(draft, grant, NOW)).toMatchObject({ valid: true })
+    expect(await verifier.compositionDraft(draft, grant, NOW)).toMatchObject({ valid: true })
 
     const tampered = { ...grant, signature: `${grant.signature.slice(0, -4)}AAAA` }
-    expect(await verifier.pageDraft(draft, tampered, NOW)).toEqual({ valid: false, reason: 'envelope-signature-invalid' })
-    expect(await verifier.pageDraft(draft, grant, NOW)).toMatchObject({ valid: true })
+    expect(await verifier.compositionDraft(draft, tampered, NOW)).toEqual({ valid: false, reason: 'envelope-signature-invalid' })
+    expect(await verifier.compositionDraft(draft, grant, NOW)).toMatchObject({ valid: true })
 
     const next = keys.subordinateKeypair(3)
     served[keys.MANIFEST_PATH] = keys.signedManifest(root, {
@@ -120,7 +120,7 @@ describe('caching verified grants', () => {
     } as JsonValue)
     await vi.advanceTimersByTimeAsync(60_000)
 
-    expect(await verifier.pageDraft(draft, grant, NOW)).toEqual({ valid: false, reason: `key-unresolvable: ${currentId} is unknown or revoked` })
+    expect(await verifier.compositionDraft(draft, grant, NOW)).toEqual({ valid: false, reason: `key-unresolvable: ${currentId} is unknown or revoked` })
   }, SIGNING_MS)
 
   it('SDK.PREVIEW-4: a cached grant is not reused once it expires', async () => {

@@ -46,7 +46,7 @@ type AttributeType =
   | ComponentsAttributeType
 
 interface AttributeBase {
-  // stable identity, preserved across re-analysis so page relations survive
+  // stable identity, preserved across re-analysis so composition relations survive
   uid: AttributeReference
   /** The prop name: a prebuilt component's prop key, a dynamic component's parameter name (COMPONENTS.CATALOG-15). */
   name: string
@@ -102,7 +102,7 @@ interface ExternalLink {
 
 interface InternalLink {
   isExternal: false,
-  pageName: string
+  compositionName: string
 }
 
 type LinkAttributeValue = ExternalLink | InternalLink
@@ -116,7 +116,7 @@ interface LinkMetaSchema {
     url: {
       type: ['string', 'null']
     },
-    pageName: {
+    compositionName: {
       type: ['string', 'null']
     }
   },
@@ -292,7 +292,7 @@ export const RESERVED_PROP_NAMES: ReadonlySet<string>
 /** Why a value does not qualify as a prop name, or `undefined` when it does. */
 export function propNameIssue (name: unknown): PropNameIssue | undefined
 
-/** Attributes keyed by their stable uid, which is how a page node refers to one. */
+/** Attributes keyed by their stable uid, which is how a composition node refers to one. */
 type ComponentHeaderAttributes = Record<AttributeReference, Attribute>
 
 export type {

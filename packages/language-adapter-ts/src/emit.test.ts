@@ -130,7 +130,7 @@ describe('the runtime type an author receives', () => {
 
   it('hands a slot to the author as an array they may read and not rearrange', async () => {
     // The array belongs to the renderer. A component that sorted or spliced it would be editing the
-    // page's structure from inside one of its nodes, and the next render would not remember it.
+    // composition's structure from inside one of its nodes, and the next render would not remember it.
     expect(runtimeType('components')).toBe('readonly Node[]')
   })
 

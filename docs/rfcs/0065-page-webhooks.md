@@ -7,7 +7,7 @@ commits: [c05e0eb4, 333a39b7, 954403df, 031388aa, 0bf6d1d4]
 audit: []
 depends: [64]
 architecture: [architecture/webhooks.md, architecture/components/README.md, architecture/signing.md, architecture/authorization.md, architecture/agent-access.md, architecture/configuration.md, architecture/host.md, architecture/activity.md]
-changes: [COMPONENTS.PAGE-1 compatible, COMPONENTS.PAGE-10 compatible, AGENT.TOOL-8 compatible, AGENT.TOOL-17 compatible, AGENT.ACCOUNT-5 compatible, ACCESS.GRANT-1 compatible, ACCESS.CHECK-3 compatible, SIGNING.POLICY-1 compatible, CONFIG.FILE-3 compatible, HOST.SERVICE-6 compatible, ACTIVITY.RECORD-1 compatible]
+changes: [COMPONENTS.COMPOSITION-1 compatible, COMPONENTS.COMPOSITION-10 compatible, AGENT.TOOL-8 compatible, AGENT.TOOL-17 compatible, AGENT.ACCOUNT-5 compatible, ACCESS.GRANT-1 compatible, ACCESS.CHECK-3 compatible, SIGNING.POLICY-1 compatible, CONFIG.FILE-3 compatible, HOST.SERVICE-6 compatible, ACTIVITY.RECORD-1 compatible]
 commit-subject: "feat(core,config,internal,sdk): page webhooks: signed page events on build, delivery settings and resend (RFC-0065)"
 ---
 
@@ -25,7 +25,7 @@ The author settled the design on 2026-12-13 across these decisions:
 | `webhooks.md` | WEBHOOKS.U-6 (`genoacms.pageWebhook.v1` signed envelope), WEBHOOKS.U-7 (`page.built` only for now), WEBHOOKS.U-8 (bounds, 16-URL limit, `http:` allowed), WEBHOOKS.U-9 (delete failed delivery without resend) |
 | Other docs | COMPONENTS.U-18 (page webhook URLs), SIGNING.U-7 (`webhookOrigins` in policy), ACCESS.U-20 (`config:webhooks:manage`), AGENT.U-19 (`set_webhook_urls` tool), CONFIG.U-14 (`webhooks` config stanza), ACTIVITY.U-18 (webhook activity actions) |
 
-**1. A page lists webhook URLs.** Beside its preview URL, a page entry holds `webhookURLs`, at most 16 URLs, under COMPONENTS.PAGE-18 (a page's webhook URLs) and COMPONENTS.PAGE-1 (a page entry). The node editor's new `Webhooks` dialog saves them through `changeWebhookURLs`, conditional on `version` with no undo step, like `changePreviewURL`. Setting them requires `pages:read` and `pages:publish`, COMPONENTS.PAGE-10 (page permissions), and only `pages:publish` holders see them, COMPONENTS.D-28 (publisher-only webhook URL visibility). Agents get `set_webhook_urls`, AGENT.TOOL-30 (the webhook URLs) and AGENT.TOOL-17 (tool permissions), and `get_page` shows URLs only to `pages:publish` holders, AGENT.TOOL-8 (reading pages).
+**1. A page lists webhook URLs.** Beside its preview URL, a page entry holds `webhookURLs`, at most 16 URLs, under COMPONENTS.COMPOSITION-18 (a page's webhook URLs) and COMPONENTS.COMPOSITION-1 (a page entry). The node editor's new `Webhooks` dialog saves them through `changeWebhookURLs`, conditional on `version` with no undo step, like `changePreviewURL`. Setting them requires `pages:read` and `pages:publish`, COMPONENTS.COMPOSITION-10 (page permissions), and only `pages:publish` holders see them, COMPONENTS.D-28 (publisher-only webhook URL visibility). Agents get `set_webhook_urls`, AGENT.TOOL-30 (the webhook URLs) and AGENT.TOOL-17 (tool permissions), and `get_page` shows URLs only to `pages:publish` holders, AGENT.TOOL-8 (reading pages).
 
 **2. Allowed destinations live in the security policy.** Under SIGNING.POLICY-1 (the policy document), `webhookOrigins` is bounded like `fetchOrigins`, defaults to empty, is seeded by `security.webhookOrigins`, and is edited in its own list on `/configuration/security`. Any URL whose origin is not listed is refused when set and sent nothing on delivery, WEBHOOKS.D-3 (double-checked origin boundary).
 
@@ -49,7 +49,7 @@ Every added statement, use case, and scenario already lives in its architecture 
 | `webhooks.md` | WEBHOOKS.DELIVERY-1 (delivering an event), WEBHOOKS.DELIVERY-2 (the delivery record), WEBHOOKS.DELIVERY-3 (resending), WEBHOOKS.DELIVERY-4 (deleting a failed delivery) |
 | `webhooks.md` | WEBHOOKS.SETTINGS-1 (the delivery settings), WEBHOOKS.SETTINGS-2 (where a setting comes from), WEBHOOKS.SETTINGS-3 (the stored settings) |
 | `webhooks.md` | WEBHOOKS.SETTINGS-4 (the screen), WEBHOOKS.SETTINGS-5 (saving the settings), WEBHOOKS.SETTINGS-6 (failed deliveries) |
-| `components/` | COMPONENTS.PAGE-18 (a page's webhook URLs), COMPONENTS.TREE-6 (building tells the page's webhooks) |
+| `components/` | COMPONENTS.COMPOSITION-18 (a page's webhook URLs), COMPONENTS.TREE-6 (building tells the page's webhooks) |
 | `signing.md` | SIGNING.VERIFY-4 (verifying a page event) |
 | `agent-access.md` | AGENT.TOOL-30 (the webhook URLs) |
 | `configuration.md` | CONFIG.LOADER-23 (the webhooks stanza) |
@@ -66,13 +66,13 @@ Every added statement, use case, and scenario already lives in its architecture 
 
 The full new text of each statement this RFC changes follows. Each statement keeps its existing `Test:` files and adds the files named in §Tests.
 
-#### COMPONENTS.PAGE-1 · A page entry (`components/`)
+#### COMPONENTS.COMPOSITION-1 · A page entry (`components/`)
 
 ```ts
 interface PageEntry {
   name: string
   previewURL: string                       // where the consuming site shows the page; '' at first
-  webhookURLs?: string[]                   // COMPONENTS.PAGE-18; absent is none
+  webhookURLs?: string[]                   // COMPONENTS.COMPOSITION-18; absent is none
   contents: {
     nodes: Record<string, ComponentNode>   // keyed by node uid
     rootNodeUid: string
@@ -85,7 +85,7 @@ interface PageEntry {
 interface ComponentNode {
   uid: string                              // a random UUID
   entryReference: string                   // the component's uid
-  name?: string                            // MAY be stored; replaced on read (COMPONENTS.PAGE-3)
+  name?: string                            // MAY be stored; replaced on read (COMPONENTS.COMPOSITION-3)
   data: Record<string, {                   // keyed by attribute uid
     uid: string
     name: string                           // the attribute's schema.title
@@ -100,22 +100,22 @@ A slot's value lists node uids of the same page.
 
 - Level: unit
 
-#### COMPONENTS.PAGE-10 · Page permissions (`components/`)
+#### COMPONENTS.COMPOSITION-10 · Page permissions (`components/`)
 
 Each operation requires its permission before writing:
 
 | Operation | Permission |
 | :-- | :-- |
 | listing pages, reading an entry | `pages:read` |
-| creating a page, COMPONENTS.PAGE-2 (creating a page), or adding a child node, COMPONENTS.PAGE-5 (adding a child node) | `pages:structure_edit` |
-| editing a node's values, COMPONENTS.PAGE-4 (editing a node), or preview URL, COMPONENTS.PAGE-6 (preview URL) | `pages:content_edit` |
-| changing a slot of a node, COMPONENTS.PAGE-4 (editing a node) | `pages:structure_edit` |
-| undo and redo, COMPONENTS.PAGE-7 (undo and redo) | `pages:content_edit` and `pages:structure_edit` |
+| creating a page, COMPONENTS.COMPOSITION-2 (creating a page), or adding a child node, COMPONENTS.COMPOSITION-5 (adding a child node) | `pages:structure_edit` |
+| editing a node's values, COMPONENTS.COMPOSITION-4 (editing a node), or preview URL, COMPONENTS.COMPOSITION-6 (preview URL) | `pages:content_edit` |
+| changing a slot of a node, COMPONENTS.COMPOSITION-4 (editing a node) | `pages:structure_edit` |
+| undo and redo, COMPONENTS.COMPOSITION-7 (undo and redo) | `pages:content_edit` and `pages:structure_edit` |
 | building, COMPONENTS.TREE-1 (building a page), and telling its webhooks, COMPONENTS.TREE-6 (building tells webhooks) | `pages:content_edit` and `pages:publish` |
-| setting the webhook URLs, COMPONENTS.PAGE-18 (a page's webhook URLs) | `pages:publish` |
-| adding a collection reference, COMPONENTS.PAGE-14 (saving document references) | `db:collection:read` on that collection, besides the edit's own |
-| reading the documents a node references, COMPONENTS.PAGE-15 (reading referenced documents) | `pages:read` alone |
-| deleting, COMPONENTS.PAGE-8 (deleting a page) | `pages:delete` |
+| setting the webhook URLs, COMPONENTS.COMPOSITION-18 (a page's webhook URLs) | `pages:publish` |
+| adding a collection reference, COMPONENTS.COMPOSITION-14 (saving document references) | `db:collection:read` on that collection, besides the edit's own |
+| reading the documents a node references, COMPONENTS.COMPOSITION-15 (reading referenced documents) | `pages:read` alone |
+| deleting, COMPONENTS.COMPOSITION-8 (deleting a page) | `pages:delete` |
 
 Every action on an existing page reads its entry first, and so also requires `pages:read`. Opening `/components/pages/<name>` also requires `components:read`, COMPONENTS.PUBLICATION-7 (composable components). Opening `/components/pages` requires `pages:read` alone. Without `components:read`, it records no denial, ACTIVITY.RECORD-4 (denials), and offers no component to create a page from.
 
@@ -129,7 +129,7 @@ Every action on an existing page reads its entry first, and so also requires `pa
 interface PageView {
   name: string
   previewURL: string
-  webhookURLs?: string[]                         // present exactly when the caller holds pages:publish (COMPONENTS.PAGE-18)
+  webhookURLs?: string[]                         // present exactly when the caller holds pages:publish (COMPONENTS.COMPOSITION-18)
   root: string                                   // the root node's uid
   nodes: Array<{
     uid: string
@@ -160,7 +160,7 @@ Each tool requires the permissions of the operation it performs, checked by the 
 | `publish_component` | as COMPONENTS.CATALOG-11 (component permissions) |
 | `list_pages`, `get_page` | `pages:read` |
 | `create_page`, `add_node`, `move_node`, `remove_node` | `pages:read`, `pages:structure_edit` |
-| `set_values` | `pages:read`, `pages:content_edit`, and `db:collection:read` on each added reference's collection, COMPONENTS.PAGE-14 (saving document references) |
+| `set_values` | `pages:read`, `pages:content_edit`, and `db:collection:read` on each added reference's collection, COMPONENTS.COMPOSITION-14 (saving document references) |
 | `set_preview_url` | `pages:read`, `pages:content_edit` |
 | `set_webhook_urls` | `pages:read`, `pages:publish` |
 | `build_page` | `pages:read`, `pages:content_edit`, `pages:publish` |
@@ -239,7 +239,7 @@ The catalog of grantable resources gives names only. It lists every configured b
 | `maxDepth` | 8 to 10,000 | guard ceilings compiled into a dynamic component |
 | `maxAllocation` | 1000 to 1,000,000,000 | guard ceilings compiled into a dynamic component |
 | `fetchOrigins` | at most 64 origins (scheme, host, optional port) | origins a dynamic component may fetch from |
-| `webhookOrigins` | at most 64 origins (scheme, host, optional port) | origins a page webhook may target: COMPONENTS.PAGE-18 (a page's webhook URLs), WEBHOOKS.DELIVERY-1 (delivering an event) |
+| `webhookOrigins` | at most 64 origins (scheme, host, optional port) | origins a page webhook may target: COMPONENTS.COMPOSITION-18 (a page's webhook URLs), WEBHOOKS.DELIVERY-1 (delivering an event) |
 | `signInFailuresPerPair` | 1 to 100, default 5 | failed sign-ins per email and address before refusal, CONTRACT.SIGNIN-8 (limits before any provider) |
 | `signInFailuresPerAddress` | 1 to 10,000, default 50 | failed sign-ins from one address before refusal |
 | `signInWindowMinutes` | 1 to 1,440, default 15 | how long a failed sign-in counts |
@@ -326,13 +326,13 @@ With a logging provider configured, ACTIVITY.LOG-4 (the config), each operation 
 | `component.undo`, `component.redo` | `{ component, part }`, `part` `header` or `source` | COMPONENTS.HISTORY-1 (undo and redo) |
 | `component.publish` | `{ component }` | COMPONENTS.PUBLICATION-1 (publishing), AGENT.TOOL-6 (publishing a component) |
 | `component.delete` | `{ component }` | COMPONENTS.CATALOG-9 (deleting a component), AGENT.TOOL-7 (deleting a component) |
-| `page.create` | `{ page }` | COMPONENTS.PAGE-2 (creating a page), AGENT.TOOL-9 (creating a page) |
-| `page.edit` | `{ page, node }` | COMPONENTS.PAGE-4 (edit values), COMPONENTS.PAGE-5 (add node), COMPONENTS.PAGE-12 (edit link), AGENT.TOOL-10 (add node), AGENT.TOOL-11 (set values), AGENT.TOOL-12 (move node), AGENT.TOOL-13 (remove node) |
-| `page.preview-url` | `{ page }` | COMPONENTS.PAGE-6 (the preview URL), AGENT.TOOL-14 (the preview URL) |
-| `page.webhook-urls` | `{ page }` | COMPONENTS.PAGE-18 (a page's webhook URLs), AGENT.TOOL-30 (the webhook URLs) |
-| `page.undo`, `page.redo` | `{ page }` | COMPONENTS.PAGE-7 (undo and redo) |
+| `page.create` | `{ page }` | COMPONENTS.COMPOSITION-2 (creating a page), AGENT.TOOL-9 (creating a page) |
+| `page.edit` | `{ page, node }` | COMPONENTS.COMPOSITION-4 (edit values), COMPONENTS.COMPOSITION-5 (add node), COMPONENTS.COMPOSITION-12 (edit link), AGENT.TOOL-10 (add node), AGENT.TOOL-11 (set values), AGENT.TOOL-12 (move node), AGENT.TOOL-13 (remove node) |
+| `page.preview-url` | `{ page }` | COMPONENTS.COMPOSITION-6 (the preview URL), AGENT.TOOL-14 (the preview URL) |
+| `page.webhook-urls` | `{ page }` | COMPONENTS.COMPOSITION-18 (a page's webhook URLs), AGENT.TOOL-30 (the webhook URLs) |
+| `page.undo`, `page.redo` | `{ page }` | COMPONENTS.COMPOSITION-7 (undo and redo) |
 | `page.build` | `{ page }` | COMPONENTS.TREE-1 (building a page), COMPONENTS.TREE-6 (building tells webhooks), AGENT.TOOL-15 (building and deleting) |
-| `page.delete` | `{ [pages] }` | COMPONENTS.PAGE-8 (deleting a page), AGENT.TOOL-15 (building and deleting) |
+| `page.delete` | `{ [pages] }` | COMPONENTS.COMPOSITION-8 (deleting a page), AGENT.TOOL-15 (building and deleting) |
 | `document.create` | `{ collection, document }` on `succeeded`; `{ collection }` on `failed` | COLLECTIONS.DOCUMENT-5 (creating and updating), AGENT.TOOL-21 (creating a document) |
 | `document.update` | `{ collection, document }` | COLLECTIONS.DOCUMENT-5 (creating and updating), AGENT.TOOL-22 (updating a document) |
 | `document.delete` | `{ collection, [documents] }` | COLLECTIONS.DOCUMENT-6 (deleting one), COLLECTIONS.DOCUMENT-7 (deleting several), AGENT.TOOL-23 (deleting a document) |
@@ -481,7 +481,7 @@ sequenceDiagram
 - A shared secret, HMAC header, or any receiver authentication beyond the signature.
 - Signing the delivery record or the page entry, WEBHOOKS.D-7 (unsigned record, rechecked on resend).
 - Checking that a listed host's resolved address is public: the origin list is the boundary, WEBHOOKS.U-2 (`webhookOrigins` policy list), and DNS is not consulted.
-- Changing COMPONENTS.PAGE-6 (the preview URL) or the preview URL's permission.
+- Changing COMPONENTS.COMPOSITION-6 (the preview URL) or the preview URL's permission.
 
 ## Critique
 
@@ -716,10 +716,10 @@ Each function checks `requirePermission(ctx, 'config:webhooks:manage')` before a
 ```ts
 const MAX_WEBHOOK_URLS = 16
 const MAX_WEBHOOK_URL_LENGTH = 2048
-/** COMPONENTS.PAGE-18's rules for one URL, which WEBHOOKS.DELIVERY-1 applies again before sending: at most MAX_WEBHOOK_URL_LENGTH
+/** COMPONENTS.COMPOSITION-18's rules for one URL, which WEBHOOKS.DELIVERY-1 applies again before sending: at most MAX_WEBHOOK_URL_LENGTH
  * characters, `URL.canParse(url)`, `protocol` `https:` or `http:`, `username` and `password` both ''. */
 function isWebhookURL (url: string): boolean
-/** COMPONENTS.PAGE-18: the first refusal, in COMPONENTS.PAGE-18's order, as `{ code, message }`, `isWebhookURL` false being
+/** COMPONENTS.COMPOSITION-18: the first refusal, in COMPONENTS.COMPOSITION-18's order, as `{ code, message }`, `isWebhookURL` false being
  * `pages/invalid-webhook-url`; undefined when the list is accepted. Each rule runs over the whole list
  * before the next starts: every URL's validity before any URL's origin. */
 function webhookURLsRefusal (urls: string[], origins: readonly string[]): { code: string, message: string } | undefined
@@ -730,7 +730,7 @@ function webhookURLsRefusal (urls: string[], origins: readonly string[]): { code
 ```ts
 interface BuildOutcome { webhooks: DeliveryOutcome }
 const generateReadablePageTree = async (page: PageEntry<boolean>, readHeader?: ComponentHeaderReader): Promise<BuildOutcome>
-/** COMPONENTS.PAGE-18, COMPONENTS.PAGE-10 */
+/** COMPONENTS.COMPOSITION-18, COMPONENTS.COMPOSITION-10 */
 const setUserWebhookURLs = async (ctx: AuthContext, name: string, version: string, urls: string[]): Promise<string | undefined>
 ```
 
@@ -823,20 +823,20 @@ The audit WEBHOOKS.S-1 found WEBHOOKS.F-2 to WEBHOOKS.F-4, fixed as follows:
 | `packages/core/src/lib/script/webhooks/settings.server.ts`, `settings.server.test.ts` | **New.** `readStoredSettings`, `deliverySettings`, `writeStoredSettings` (WEBHOOKS.SETTINGS-3). |
 | `packages/core/src/lib/script/webhooks/pageBuilt.server.ts`, `pageBuilt.server.test.ts` | **New.** `tellPageBuilt(page, urls, tree)`: record, deliver, settle (COMPONENTS.TREE-6, WEBHOOKS.DELIVERY-2). |
 | `packages/core/src/lib/script/webhooks/user.server.ts`, `user.server.test.ts` | **New.** `readUserWebhookScreen`, `saveUserWebhookSettings`, `resendUserDelivery`, `deleteUserDelivery` (WEBHOOKS.SETTINGS-4, WEBHOOKS.SETTINGS-5, WEBHOOKS.SETTINGS-6, WEBHOOKS.DELIVERY-4, ACCESS.CHECK-3, ACTIVITY.RECORD-1). |
-| `packages/core/src/lib/script/components/page/entry/types.ts`, `entry/index.ts` | Add `PageEntry.webhookURLs?: string[]`, kept by `deserializePageEntry` and `serializePageEntry` (COMPONENTS.PAGE-1). |
-| `packages/core/src/lib/script/components/page/webhookURLs.ts`, `webhookURLs.test.ts` | **New.** `MAX_WEBHOOK_URLS = 16`, `MAX_WEBHOOK_URL_LENGTH = 2048`, `isWebhookURL`, `webhookURLsRefusal` (COMPONENTS.PAGE-18, WEBHOOKS.DELIVERY-1). |
-| `packages/core/src/lib/script/components/page/page.server.ts` | Return `BuildOutcome` from `generateReadablePageTree` after `tellPageBuilt` (COMPONENTS.TREE-6); add `setWebhookURLs` (COMPONENTS.PAGE-18). |
-| `packages/core/src/lib/script/components/page/user.server.ts`, `user.server.test.ts`, `pages.test.ts` | Add `setUserWebhookURLs`; return `BuildOutcome` from `generateUserReadablePageTree` (COMPONENTS.PAGE-10, COMPONENTS.PAGE-18, COMPONENTS.TREE-6). |
-| `packages/core/src/routes/(admin)/components/pages/[pageName]/+layout.server.ts`, `+layout.svelte`, `UpdateWebhookURLs.svelte` (**new**) | Omit `webhookURLs` without `pages:publish`; add the `Webhooks` button and dialog (COMPONENTS.PAGE-18). |
-| `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/+page.server.ts`, `NodeEditor.svelte` | Add `changeWebhookURLs`; return `{ webhooks }` from `updateAndGenerateTree`; toast warning on failed webhooks (COMPONENTS.PAGE-18, COMPONENTS.TREE-6; §Implementation). |
-| `packages/core/src/routes/(admin)/components/pages/actions.test.ts` | Add action tests for `changeWebhookURLs`, layout visibility, and `updateAndGenerateTree` (COMPONENTS.PAGE-18, COMPONENTS.TREE-6). |
+| `packages/core/src/lib/script/components/page/entry/types.ts`, `entry/index.ts` | Add `PageEntry.webhookURLs?: string[]`, kept by `deserializePageEntry` and `serializePageEntry` (COMPONENTS.COMPOSITION-1). |
+| `packages/core/src/lib/script/components/page/webhookURLs.ts`, `webhookURLs.test.ts` | **New.** `MAX_WEBHOOK_URLS = 16`, `MAX_WEBHOOK_URL_LENGTH = 2048`, `isWebhookURL`, `webhookURLsRefusal` (COMPONENTS.COMPOSITION-18, WEBHOOKS.DELIVERY-1). |
+| `packages/core/src/lib/script/components/page/page.server.ts` | Return `BuildOutcome` from `generateReadablePageTree` after `tellPageBuilt` (COMPONENTS.TREE-6); add `setWebhookURLs` (COMPONENTS.COMPOSITION-18). |
+| `packages/core/src/lib/script/components/page/user.server.ts`, `user.server.test.ts`, `pages.test.ts` | Add `setUserWebhookURLs`; return `BuildOutcome` from `generateUserReadablePageTree` (COMPONENTS.COMPOSITION-10, COMPONENTS.COMPOSITION-18, COMPONENTS.TREE-6). |
+| `packages/core/src/routes/(admin)/components/pages/[pageName]/+layout.server.ts`, `+layout.svelte`, `UpdateWebhookURLs.svelte` (**new**) | Omit `webhookURLs` without `pages:publish`; add the `Webhooks` button and dialog (COMPONENTS.COMPOSITION-18). |
+| `packages/core/src/routes/(admin)/components/pages/[pageName]/[nodeUid]/+page.server.ts`, `NodeEditor.svelte` | Add `changeWebhookURLs`; return `{ webhooks }` from `updateAndGenerateTree`; toast warning on failed webhooks (COMPONENTS.COMPOSITION-18, COMPONENTS.TREE-6; §Implementation). |
+| `packages/core/src/routes/(admin)/components/pages/actions.test.ts` | Add action tests for `changeWebhookURLs`, layout visibility, and `updateAndGenerateTree` (COMPONENTS.COMPOSITION-18, COMPONENTS.TREE-6). |
 | `packages/core/src/lib/script/mcp/tools/pages.server.ts`, `registry.server.ts`, `pages.test.ts`, `components.test.ts`, `packages/core/src/lib/script/mcp/protocol.test.ts` | Add `set_webhook_urls`; gate `get_page` `webhookURLs` on `pages:publish`; return `{ built, webhooks }` from `build_page` (AGENT.TOOL-8, AGENT.TOOL-17, AGENT.TOOL-30). |
 | `packages/core/e2e/mcp.test.ts` | Add `set_webhook_urls` to `TOOLS` expected from `tools/list` (AGENT.TOOL-30). |
 | `packages/core/src/lib/script/agents/ceiling.test.ts` | Verify AGENT.ACCOUNT-5 covers `config:webhooks:manage`. |
 | `packages/core/src/lib/script/activity/services.server.test.ts` | Verify ACTIVITY.RECORD-1 records `page.webhook-urls`. |
 | `packages/core/src/routes/(admin)/configuration/+page.svelte`, `packages/core/src/routes/(admin)/pages.ts` | Add `Webhooks` card and `config:webhooks:manage` to navigation `anyOf` (WEBHOOKS.SETTINGS-4). |
 | `packages/core/src/routes/(admin)/configuration/webhooks/+page.server.ts`, `+page.svelte`, `DeliverySettings.svelte`, `FailedDelivery.svelte`, `page.server.test.ts`, `DeliverySettings.browser.test.ts`, `FailedDelivery.browser.test.ts` | **New.** Webhooks settings and failed deliveries screen with tests (WEBHOOKS.SETTINGS-4, WEBHOOKS.SETTINGS-5, WEBHOOKS.SETTINGS-6). |
-| `packages/core/evidence/permissionMatrix.ts`, `permissionMatrix.test.ts` | Add the five new service operations, `WebhookAdministrator`, lazy runners, mocks, and RFC-0065 markers (ACCESS.CHECK-3, COMPONENTS.PAGE-10; §Implementation). |
+| `packages/core/evidence/permissionMatrix.ts`, `permissionMatrix.test.ts` | Add the five new service operations, `WebhookAdministrator`, lazy runners, mocks, and RFC-0065 markers (ACCESS.CHECK-3, COMPONENTS.COMPOSITION-10; §Implementation). |
 | `packages/core/e2e/receiver.ts`, `packages/core/e2e/webhooks.test.ts`, `packages/core/e2e/securityPolicy.test.ts` | **New** e2e receiver and webhooks suite; add webhook origins e2e test (SIGNING.POLICY-1). |
 | `packages/sdk/src/verify/pageEvent.ts`, `pageEvent.test.ts`, `client.ts`, `client.test.ts`, `index.ts` | **New** `PAGE_EVENT_DOCUMENT`, `readPageEvent`, `pageTreeDigest`; add `Verifier.pageEvent` (SIGNING.VERIFY-4). |
 | `packages/docs/src/routes/guide/webhooks/+page.md` (**new**), `packages/docs/vite.config.ts` | Add receiver guide listed in sidebar under `Operations` as `Page webhooks` (`/guide/webhooks/`). |
@@ -916,7 +916,7 @@ Every test is written first, marked `it.fails`, by a session that has not seen t
 | `WEBHOOKS.DELIVERY-1: when the next wait would reach the budget, it stops at once` | Receiver answering 500 immediately; `attempts: 5`, `backoffMilliseconds: 10000`, `budgetSeconds: 1`, recording `sleep` | Delivered | Ends within 500 ms, 1 request received, `sleep` uncalled, fails `status 500` |
 | `WEBHOOKS.DELIVERY-1: a page is told at most 16 distinct URLs` | 18 listed-origin URLs where the second duplicates the first | Delivered | First 16 distinct URLs get 1 request each, 17th fails `too-many-urls`, first appears once |
 | `WEBHOOKS.DELIVERY-1: an origin the policy does not list is sent nothing` | Only receiver A's origin listed | Delivered to A and B | A is `delivered`, B fails `origin-not-allowed: <B's origin>` with 0 requests, order preserved |
-| `WEBHOOKS.DELIVERY-1: a URL breaking COMPONENTS.PAGE-18's rules is sent nothing and fails with invalid-url, before its origin is checked` | Receiver A listed, B unlisted; `not a url`, `ftp://127.0.0.1:<port>/h`, `http://user:pw@127.0.0.1:<port>/h`, 2049-char `http://127.0.0.1:<port>/…` (B's port), and A | Delivered | Resolves; first four fail `invalid-url` (not `origin-not-allowed`) in order, B gets 0 requests, A gets 1 and is `delivered` |
+| `WEBHOOKS.DELIVERY-1: a URL breaking COMPONENTS.COMPOSITION-18's rules is sent nothing and fails with invalid-url, before its origin is checked` | Receiver A listed, B unlisted; `not a url`, `ftp://127.0.0.1:<port>/h`, `http://user:pw@127.0.0.1:<port>/h`, 2049-char `http://127.0.0.1:<port>/…` (B's port), and A | Delivered | Resolves; first four fail `invalid-url` (not `origin-not-allowed`) in order, B gets 0 requests, A gets 1 and is `delivered` |
 | `WEBHOOKS.DELIVERY-1: a wait that ends past the deadline starts no further attempt` | Receiver answering 503; `attempts: 3`, `backoffMilliseconds: 100`, `budgetSeconds: 1`, a `sleep` that moves the clock past the deadline | Delivered | 1 request received, fails `status 503` |
 
 ### `packages/core/src/lib/script/webhooks/pageBuilt.server.test.ts` (unit)
@@ -1019,16 +1019,16 @@ Browser unit test.
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `COMPONENTS.PAGE-18: a list breaking a rule is refused with the first rule's reason` | 17 URLs, or a duplicate URL | Checked | Refused with `pages/too-many-webhook-urls: at most 16`, then `pages/duplicate-webhook-url: <url>` |
-| `COMPONENTS.PAGE-18: a list breaking a rule is refused with the first rule's reason` | `https://user:pw@a.test/h`, `ftp://a.test/h`, 2049-char URL, or `not a url` | Checked | Each refused with `pages/invalid-webhook-url: <url>` |
-| `COMPONENTS.PAGE-18: a list breaking a rule is refused with the first rule's reason` | `https://b.test/h` with only `https://a.test` listed; also 16 listed URLs and `[]` | Checked | First refused with `pages/webhook-origin-not-allowed: https://b.test`; 16 listed URLs and `[]` accepted |
+| `COMPONENTS.COMPOSITION-18: a list breaking a rule is refused with the first rule's reason` | 17 URLs, or a duplicate URL | Checked | Refused with `pages/too-many-webhook-urls: at most 16`, then `pages/duplicate-webhook-url: <url>` |
+| `COMPONENTS.COMPOSITION-18: a list breaking a rule is refused with the first rule's reason` | `https://user:pw@a.test/h`, `ftp://a.test/h`, 2049-char URL, or `not a url` | Checked | Each refused with `pages/invalid-webhook-url: <url>` |
+| `COMPONENTS.COMPOSITION-18: a list breaking a rule is refused with the first rule's reason` | `https://b.test/h` with only `https://a.test` listed; also 16 listed URLs and `[]` | Checked | First refused with `pages/webhook-origin-not-allowed: https://b.test`; 16 listed URLs and `[]` accepted |
 
 ### `packages/core/src/lib/script/components/page/pages.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `COMPONENTS.PAGE-18, COMPONENTS.PAGE-1: setting webhook URLs writes only webhookURLs, conditionally, without a step` | Entry with history depth 2 and a headerless component node | URLs set with current version, then older version | First updates only `webhookURLs` and `lastModified` (depth stays 2); stale fails `conflict/modified-since:` |
-| `COMPONENTS.PAGE-18: a damaged policy refuses setting webhook URLs` | Damaged security policy | Webhook URLs set | Fails with `security-policy/damaged:` and writes nothing |
+| `COMPONENTS.COMPOSITION-18, COMPONENTS.COMPOSITION-1: setting webhook URLs writes only webhookURLs, conditionally, without a step` | Entry with history depth 2 and a headerless component node | URLs set with current version, then older version | First updates only `webhookURLs` and `lastModified` (depth stays 2); stale fails `conflict/modified-since:` |
+| `COMPONENTS.COMPOSITION-18: a damaged policy refuses setting webhook URLs` | Damaged security policy | Webhook URLs set | Fails with `security-policy/damaged:` and writes nothing |
 | `COMPONENTS.TREE-6: building tells every webhook URL once the tree is written` | Entry listing a receiver answering 200 | Built | Tree stored before request, receiver gets `page.built` with matching `treeDigest`, and returns `{ webhooks: { delivered: [<url>], failed: [] } }` |
 | `COMPONENTS.TREE-6: a failed webhook does not fail the build` | Receiver answering 503 | Built | Build resolves, tree is stored, and `failed` is `[{ url, reason: 'status 503' }]` |
 | `COMPONENTS.TREE-6: a page without webhook URLs is told nothing and writes no record` | Entry without `webhookURLs` | Built | Returns `{ webhooks: { delivered: [], failed: [] } }` and `.genoacms/webhooks/deliveries/` is empty |
@@ -1038,22 +1038,22 @@ Browser unit test.
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `COMPONENTS.PAGE-10, COMPONENTS.PAGE-18: setting webhook URLs needs pages:read and pages:publish` | Principals lacking `pages:read` or lacking `pages:publish` | `setUserWebhookURLs` runs | Each is denied before any read |
-| `COMPONENTS.PAGE-10, COMPONENTS.PAGE-18: setting webhook URLs needs pages:read and pages:publish` | Principal holding `pages:read` and `pages:publish` without `pages:content_edit` | `setUserWebhookURLs` runs | Succeeds |
+| `COMPONENTS.COMPOSITION-10, COMPONENTS.COMPOSITION-18: setting webhook URLs needs pages:read and pages:publish` | Principals lacking `pages:read` or lacking `pages:publish` | `setUserWebhookURLs` runs | Each is denied before any read |
+| `COMPONENTS.COMPOSITION-10, COMPONENTS.COMPOSITION-18: setting webhook URLs needs pages:read and pages:publish` | Principal holding `pages:read` and `pages:publish` without `pages:content_edit` | `setUserWebhookURLs` runs | Succeeds |
 
 ### `packages/core/src/routes/(admin)/components/pages/actions.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `COMPONENTS.PAGE-18: changeWebhookURLs answers its refusals` | Missing `urls`, `urls=not-json`, `urls=[1]`, and an unlisted origin | `changeWebhookURLs` runs | 400 `no-diff`, `pages/invalid-webhook-urls` twice, and `pages/webhook-origin-not-allowed: <origin>` |
-| `COMPONENTS.PAGE-18: the editor's data has webhook URLs only for pages:publish` | Page entry with webhook URLs | Layout loads for `pages:read` alone, then with `pages:publish` | First omits `webhookURLs` from `page`; second includes the list |
+| `COMPONENTS.COMPOSITION-18: changeWebhookURLs answers its refusals` | Missing `urls`, `urls=not-json`, `urls=[1]`, and an unlisted origin | `changeWebhookURLs` runs | 400 `no-diff`, `pages/invalid-webhook-urls` twice, and `pages/webhook-origin-not-allowed: <origin>` |
+| `COMPONENTS.COMPOSITION-18: the editor's data has webhook URLs only for pages:publish` | Page entry with webhook URLs | Layout loads for `pages:read` alone, then with `pages:publish` | First omits `webhookURLs` from `page`; second includes the list |
 | `COMPONENTS.TREE-6: updateAndGenerateTree answers the webhooks outcome` | Receiver answering 500 | `updateAndGenerateTree` runs | Returns `{ webhooks: { delivered: [], failed: [{ url, reason: 'status 500' }] } }` |
 
 ### `packages/core/src/lib/script/mcp/tools/pages.test.ts` (unit)
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `AGENT.TOOL-30: set_webhook_urls sets the URLs and returns the new version, with COMPONENTS.PAGE-18's refusals` | Agent with `pages:read` and `pages:publish` | Sets listed URL, then unlisted origin | Returns `{ version }`, `get_page` shows it, history unchanged; unlisted fails `pages/webhook-origin-not-allowed: <origin>` |
+| `AGENT.TOOL-30: set_webhook_urls sets the URLs and returns the new version, with COMPONENTS.COMPOSITION-18's refusals` | Agent with `pages:read` and `pages:publish` | Sets listed URL, then unlisted origin | Returns `{ version }`, `get_page` shows it, history unchanged; unlisted fails `pages/webhook-origin-not-allowed: <origin>` |
 | `AGENT.TOOL-8: get_page shows webhookURLs only to an agent holding pages:publish` | One agent with `pages:publish` and one without | Both call `get_page` | Only the publisher's view contains `webhookURLs` |
 | `COMPONENTS.TREE-6: build_page answers built and webhooks` | Page without webhook URLs | `build_page` runs | Returns `{ built: <page>, webhooks: { delivered: [], failed: [] } }` |
 
@@ -1076,7 +1076,7 @@ Browser unit test.
 | `ACCESS.CHECK-1, ACCESS.CHECK-3: $roleName $operation → allowed=$expected` | Matrix roles and the five new operations | Each operation runs | Allowed for `Publisher` (`setUserWebhookURLs`), `WebhookAdministrator` (four webhook ops), and `SuperAdmin` (all five) |
 | `ACCESS.CHECK-1: covers every export of the webhooks service` | Exports of `webhooks/user.server.ts` | Checked against matrix operations | Every exported function is a matrix operation |
 | `ACCESS.CHECK-1: refuses a principal with no grants at RFC-0065's service functions` | Principal `Nobody` | Each of the five new operations runs | Every one is denied |
-| `ACCESS.CHECK-3, COMPONENTS.PAGE-10: is permitted there too` | Tier-1 declared administrator | Each of the five new operations runs | None is denied |
+| `ACCESS.CHECK-3, COMPONENTS.COMPOSITION-10: is permitted there too` | Tier-1 declared administrator | Each of the five new operations runs | None is denied |
 
 ### `packages/core/src/lib/script/activity/services.server.test.ts` (unit)
 
@@ -1108,9 +1108,9 @@ These tests run in listed order in one file, sharing `packages/core/e2e/receiver
 
 | Title | Given | When | Then |
 | :-- | :-- | :-- | :-- |
-| `COMPONENTS.J-8a, COMPONENTS.PAGE-18: a publisher sets a page's webhook URLs and they are kept` | Administrator on a page's node editor | Opens `Webhooks`, adds receiver URL, and saves | Shows `Webhook URLs saved`; after reload, dialog lists the URL |
-| `COMPONENTS.J-8b, COMPONENTS.PAGE-18: a URL of an origin not listed is refused` | Administrator in the `Webhooks` dialog | Saves `https://not-listed.example/hook` | Shows `pages/webhook-origin-not-allowed: https://not-listed.example`; after reload, not listed |
-| `COMPONENTS.PAGE-18: a reader sees no Webhooks button` | User with `pages:read` and `pages:content_edit` only | Opens node editor | No `Webhooks` button exists |
+| `COMPONENTS.J-8a, COMPONENTS.COMPOSITION-18: a publisher sets a page's webhook URLs and they are kept` | Administrator on a page's node editor | Opens `Webhooks`, adds receiver URL, and saves | Shows `Webhook URLs saved`; after reload, dialog lists the URL |
+| `COMPONENTS.J-8b, COMPONENTS.COMPOSITION-18: a URL of an origin not listed is refused` | Administrator in the `Webhooks` dialog | Saves `https://not-listed.example/hook` | Shows `pages/webhook-origin-not-allowed: https://not-listed.example`; after reload, not listed |
+| `COMPONENTS.COMPOSITION-18: a reader sees no Webhooks button` | User with `pages:read` and `pages:content_edit` only | Opens node editor | No `Webhooks` button exists |
 | `COMPONENTS.J-6b, COMPONENTS.TREE-6, WEBHOOKS.EVENT-1, WEBHOOKS.EVENT-3, WEBHOOKS.DELIVERY-1: building tells the receiver with a signed page event` | Page lists receiver answering 204 | Presses `Build` | Receiver gets `genoacms.pageWebhook.v1` POST verifying against storage key (`e2e/signing.ts`) with matching `page` and stored `treeDigest`; no warning, deliveries empty |
 | `COMPONENTS.J-6c, COMPONENTS.TREE-6, WEBHOOKS.DELIVERY-1: a failing receiver leaves the build built, and the editor says where to resend` | Receiver answering 503 and settings saved with `attempts: 1` | Presses `Build` | Stored tree is new; warning names URL, `status 503`, and `/configuration/webhooks` |
 | `WEBHOOKS.J-1a, WEBHOOKS.SETTINGS-4, WEBHOOKS.SETTINGS-5: an administrator saves the delivery settings` | Administrator on `/configuration/webhooks` | Sets `Attempts` to 2 and saves | Shows `Settings saved`; after reload, input shows 2 |
@@ -1128,7 +1128,7 @@ These tests run in listed order in one file, sharing `packages/core/e2e/receiver
 3. **Vocabulary and config.** Implement `permissions.js`/`.d.ts`, `packages/config/src/webhooks.ts`, `config.ts`, `index.ts`, `load/webhooks.ts`, and `rules.ts`. Add host access to the `webhooks` stanza (HOST.SERVICE-6, wired in §Implementation). Remove the markers of ACCESS.GRANT-1 and CONFIG.LOADER-23.
 4. **Policy.** Add `webhookOrigins` to `policy.ts`, `policy.server.ts`, and the security screen. Add `webhookOrigins: []` to `ORIGINS`, `CONFIGURED`, and `policy.test.ts`'s `OTHERS` defaults (tests-first cannot add it while stored policies refuse the member). Remove SIGNING.POLICY-1's markers.
 5. **Webhooks module.** Add `envelope.ts` types plus `webhooks/event.ts`, `delivery.server.ts`, `records.server.ts`, `settings.ts`, `settings.server.ts`, `pageBuilt.server.ts`, and `user.server.ts`. Remove the WEBHOOKS.EVENT-1, WEBHOOKS.EVENT-2, WEBHOOKS.EVENT-3, WEBHOOKS.DELIVERY-1, WEBHOOKS.DELIVERY-2, WEBHOOKS.DELIVERY-3, WEBHOOKS.DELIVERY-4, WEBHOOKS.SETTINGS-1, WEBHOOKS.SETTINGS-2, and WEBHOOKS.SETTINGS-3 markers.
-6. **Pages and agents.** Update `entry/`, `webhookURLs.ts`, `page.server.ts`, `user.server.ts`, routes, `UpdateWebhookURLs.svelte`, and `NodeEditor.svelte`. Update MCP tools and the permission matrix. Remove the COMPONENTS.PAGE-18, COMPONENTS.TREE-6, COMPONENTS.PAGE-10, AGENT.TOOL-8, AGENT.TOOL-17, and AGENT.TOOL-30 markers.
+6. **Pages and agents.** Update `entry/`, `webhookURLs.ts`, `page.server.ts`, `user.server.ts`, routes, `UpdateWebhookURLs.svelte`, and `NodeEditor.svelte`. Update MCP tools and the permission matrix. Remove the COMPONENTS.COMPOSITION-18, COMPONENTS.TREE-6, COMPONENTS.COMPOSITION-10, AGENT.TOOL-8, AGENT.TOOL-17, and AGENT.TOOL-30 markers.
 7. **Screen, SDK, docs site.** Implement `/configuration/webhooks`, the index card, navigation, SDK (`pageEvent.ts`, `client.ts`, `index.ts`), docs pages, `e2e/receiver.ts`, and `e2e/webhooks.test.ts`. Remove remaining markers and commit the code alone with `commit-subject`.
 8. **Documents to current.** In each `architecture` doc, drop `State: new (RFC-0065)` and **New** notes, add new `Test:` files, apply changed statements, and set `verified`. Update `docs/README.md`, run `node docs/tools/map.mjs docs`, set `status: auditing` with `commits`, and commit docs alone.
 9. **Audit.** Run a falsification audit on all added or changed statements and a scenario audit on COMPONENTS.J-6b, COMPONENTS.J-6c, COMPONENTS.J-8a, COMPONENTS.J-8b, WEBHOOKS.J-1a, WEBHOOKS.J-1b, WEBHOOKS.J-2a, WEBHOOKS.J-2b, WEBHOOKS.J-2c, WEBHOOKS.J-3a, WEBHOOKS.J-3b by an agent that wrote no code. Fix findings by amending this RFC (WORKFLOW §8.2), then set `status: implemented` with `audit`.

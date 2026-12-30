@@ -3,7 +3,7 @@ type: architecture
 title: Liquid language adapter
 namespace: LIQUID
 codes: [ADAPTER, TEMPLATE, VALUE, OUTPUT, FILTER]
-verified: 90898467
+verified: 7584051c
 ---
 
 # Liquid language adapter
@@ -86,7 +86,7 @@ export const languages = {
 }
 ```
 
-The adapter declares the `language` `liquid` (`contracts/adapter-model.md` CONTRACT.ADAPTER-1), and its only platform is `web-esmodule`. It takes no option: one that is
+The adapter declares the `language` `liquid` (`contracts/adapter-model.md` CONTRACT.ADAPTER-1), and `platforms: ['web-esmodule']`. It takes no option: one that is
 given is refused with `unknown option '<key>'`.
 
 - Test: `packages/language-adapter-liquid/src/descriptor.test.ts`
@@ -101,14 +101,14 @@ returns the node OUTPUT-5 describes, built with the facade.
 
 The same template, attributes and ceilings give the same bytes with the same version of the adapter. Compiling for
 another platform gives no code and the fatal diagnostic `unsupported-platform`: `The Liquid adapter compiles
-for 'web-esmodule', not '<platform>'`.
+for 'web-esmodule', not '<platform>'`. Every answer has `platformBound: true` (`contracts/language.md` CONTRACT.LANGUAGE-2).
 
 - Test: `packages/language-adapter-liquid/src/module.test.ts`, `packages/language-adapter-liquid/src/properties.test.ts`, `packages/sdk/src/execute/liquid.test.ts`, `packages/core/e2e/liquid.test.ts`
 - Level: unit, integration, e2e
 
 #### LIQUID.ADAPTER-3 · The signature
 
-`emitSignature` answers a `doc` tag that names the variables, attributes first, in `attributeOrder`:
+`emitSignature({ shape, platform })` answers a `doc` tag that names the variables, attributes first, in `attributeOrder`:
 
 ```liquid
 {% doc %}
@@ -161,7 +161,7 @@ Otherwise all faults are, in the order of the template. Those of `type` `languag
 | `misplaced-child` | OUTPUT-3 | `"<name>" holds child components, which can stand only between elements.` |
 
 For the tags `render`, `include` and `section`, the message goes on: ` Give this component a slot, and choose its
-children on the page.`
+children in the composition.`
 
 - Test: `packages/language-adapter-liquid/src/signature.test.ts`, `packages/language-adapter-liquid/src/refusals.test.ts`, `packages/language-adapter-liquid/src/properties.test.ts`, `packages/core/e2e/liquid.test.ts`
 - Level: unit, e2e

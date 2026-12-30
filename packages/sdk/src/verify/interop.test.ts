@@ -16,14 +16,14 @@ import { readPublication, matchesPin, attributeNames } from './publication.js'
  * here is a finding about the specification first, and about this code second.
  *
  * **Every section of the corpus is checked here** — canonicalization, the envelope, the component
- * publication, the shape rules a signature does not settle, the pin a page states, and the names a
- * page stores its values under. Only `./verify` is imported: running the whole SDK would drag in the
+ * publication, the shape rules a signature does not settle, the pin a composition states, and the names a
+ * composition stores its values under. Only `./verify` is imported: running the whole SDK would drag in the
  * browser executor, which no other implementation has and the corpus says nothing about.
  *
  * The component vectors are the ones a second-language implementer is most likely to get subtly
  * wrong. A verifier that checked only the executable would accept a rewritten parameter list; one
  * that skipped the pin would accept a genuine older release moved onto a newer one's path; one that
- * read a page's own key order would call every component with its values shuffled. All three leave
+ * read a composition's own key order would call every component with its values shuffled. All three leave
  * every signature valid.
  */
 
@@ -92,6 +92,8 @@ interface DocumentVector {
  */
 interface ShapeExecutable {
   platform: string
+  encoding?: unknown
+  platformBound?: unknown
   /** Reproduced verbatim, and **omitted when the vector omits it** — absence is one of the cases. */
   ceilings?: unknown
 }
@@ -104,10 +106,10 @@ interface ShapeVector {
 }
 
 /**
- * What the page claimed about a node, against what the publication says under its own signature.
+ * What the composition claimed about a node, against what the publication says under its own signature.
  *
  * Signature-free like `BindingVector`, and for the same reason — but a different pair. Binding
- * compares the two documents of one publication with each other; this compares the **page tree**
+ * compares the two documents of one publication with each other; this compares the **composition tree**
  * with the header, two documents signed by different acts at different times.
  */
 interface PinVector {
@@ -119,14 +121,14 @@ interface PinVector {
 }
 
 /**
- * How a page's values reach a component's parameters.
+ * How a composition's values reach a component's parameters.
  *
  * **The join a second implementation is most likely to miss altogether**, because neither document
- * points at the other. A publication orders its parameters by attribute *reference*; a published page
+ * points at the other. A publication orders its parameters by attribute *reference*; a published composition
  * keys each node's `data` by the attribute's *name*. Only the publication's `attributes` connect the
  * two.
  *
- * An implementation that read the page's own key order instead would render every ordinary page
+ * An implementation that read the composition's own key order instead would render every ordinary composition
  * correctly and mis-assign values the moment an author reordered anything — which is why the accepted
  * vectors carry the names they expect, in order. Agreeing that a publication is acceptable is not the
  * property under test.
@@ -279,6 +281,8 @@ describe.skipIf(shapes.length === 0)('the shape of a publication', () => {
               executables: vector.payload.executables.map(executable => ({
                 platform: executable.platform,
                 executableCode: 'export default function component () { return 1 }',
+                encoding: 'encoding' in executable ? executable.encoding : 'text',
+                platformBound: 'platformBound' in executable ? executable.platformBound : true,
                 compiledAt: 0,
                 // Spread rather than defaulted: a vector that omits its bounds is testing exactly
                 // that, and filling one in here would make the case pass for the wrong reason.
@@ -292,7 +296,7 @@ describe.skipIf(shapes.length === 0)('the shape of a publication', () => {
   )
 })
 
-describe.skipIf(pins.length === 0)('checking a header against what a page pinned', () => {
+describe.skipIf(pins.length === 0)('checking a header against what a composition pinned', () => {
   it.each(pins.map(vector => [vector.name, vector] as const))(
     'agrees with the signer about %s',
     (_name, vector) => {
@@ -391,7 +395,7 @@ describe('what core writes, read by this SDK', () => {
   const coreSigning = new URL('../../../core/src/lib/script/signing/', import.meta.url)
   const fromCore = async <T>(module: string): Promise<T> => await import(/* @vite-ignore */ new URL(module, coreSigning).pathname) as T
 
-  it('SIGNING.REGISTRY-1, SIGNING.REGISTRY-2, SIGNING.VERIFY-1, SIGNING.VERIFY-3: the manifest and key files core writes are read by the SDK, and a page tree core signs verifies in it', async () => {
+  it('SIGNING.REGISTRY-1, SIGNING.REGISTRY-2, SIGNING.VERIFY-1, SIGNING.VERIFY-3: the manifest and key files core writes are read by the SDK, and a composition tree core signs verifies in it', async () => {
     type Core = Record<string, (...parameters: never[]) => never>
     const { getAlgorithm } = await fromCore<Core>('algorithms.ts')
     const { deriveKeyId } = await fromCore<Core>('keyId.ts')
@@ -419,11 +423,11 @@ describe('what core writes, read by this SDK', () => {
       ['.genoacms/keys/public.json', JSON.stringify(signed('genoacms.keyRegistry.v2', (toPayload as (value: unknown) => unknown)(manifest), {
         alg: 'SLH-DSA-SHA2-128s', keyId: keyIdOf(root.publicKey), secretKey: root.secretKey
       }))],
-      ['.genoacms/pages/readables/home', JSON.stringify(signed('genoacms.pageTree.v1', tree, { alg: 'ML-DSA-65', keyId, secretKey: subordinate.secretKey }))]
+      ['.genoacms/compositions/readables/home', JSON.stringify(signed('genoacms.compositionTree.v1', tree, { alg: 'ML-DSA-65', keyId, secretKey: subordinate.secretKey }))]
     ])
     const verifier = new Verifier({ rootPublicKey: root.publicKey, source: { read: async (path) => storage.get(path) } })
 
     expect(await verifier.loadRegistry()).toEqual({ valid: true, value: manifest })
-    expect(await verifier.pageTree('home')).toMatchObject({ valid: true, value: { component: 'Page', uid: 'component-1' } })
+    expect(await verifier.compositionTree('home')).toMatchObject({ valid: true, value: { component: 'Page', uid: 'component-1' } })
   }, 60_000)
 })

@@ -27,11 +27,11 @@ describe('the permission table', () => {
       'components:code',
       'components:code',
       'components:code',
-      'pages:read',
-      'pages:content_edit',
-      'pages:structure_edit',
-      'pages:publish',
-      'pages:delete',
+      'compositions:read',
+      'compositions:content_edit',
+      'compositions:structure_edit',
+      'compositions:publish',
+      'compositions:delete',
       'config:users:manage',
       'config:roles:manage',
       'config:keys:manage',
@@ -64,13 +64,13 @@ describe('isPermission', () => {
   })
 
   it('rejects a string that is not a permission', () => {
-    expect(isPermission('pages:launch_missiles')).toBe(false)
+    expect(isPermission('compositions:launch_missiles')).toBe(false)
   })
 
   it('rejects a near miss on a real permission', () => {
     // A stored manifest is hand-editable; a typo must not widen into a granted permission.
-    expect(isPermission('pages:publish ')).toBe(false)
-    expect(isPermission('PAGES:PUBLISH')).toBe(false)
+    expect(isPermission('compositions:publish ')).toBe(false)
+    expect(isPermission('COMPOSITIONS:PUBLISH')).toBe(false)
   })
 
   it.each([

@@ -7,7 +7,7 @@ GenoaCMS has run in production since 2024. See the [sites that use it](https://g
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="packages/docs/static/screenshots/page-builder-components-dark.webp">
-  <img alt="The GenoaCMS page builder: a page assembled from components, with a preview of the page" src="packages/docs/static/screenshots/page-builder-components-light.webp" width="49%">
+  <img alt="The GenoaCMS composition builder: a composition assembled from components, with a preview of it" src="packages/docs/static/screenshots/page-builder-components-light.webp" width="49%">
 </picture>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="packages/docs/static/screenshots/document-editor-dark.webp">

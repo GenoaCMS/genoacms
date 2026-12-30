@@ -171,6 +171,55 @@ const extension: CorpusEntry[] = [
     body: 'passthrough.cache = "mine"\nreturn ""',
     verdict: { rejects: 'SAST-11' }
   },
+  {
+    id: 'ownerDocument-of-a-node-it-holds',
+    origin: 'extension',
+    cite: 'A member of a runtime value, which leads from a node to the page.',
+    body: 'const node = dom.element("div"); return String(node.ownerDocument)',
+    verdict: { rejects: 'SAST-02' }
+  },
+  {
+    id: 'window-by-another-name',
+    origin: 'extension',
+    cite: 'Found on 27 December 2026. A list of refused names had `window` and not `self`, which is the same object.',
+    body: 'return String(self.location.href)',
+    verdict: { rejects: 'SAST-02' }
+  },
+  {
+    id: 'window-declared-away',
+    origin: 'extension',
+    cite: 'A declaration that leaves nothing in the build, which hid the name from the rules.',
+    body: 'declare const window: any\nreturn String(window)',
+    verdict: { rejects: 'SAST-02' }
+  },
+  {
+    id: 'window-in-the-short-form',
+    origin: 'extension',
+    cite: 'The short form in an object, which was not seen as a use.',
+    body: 'return String({ window })',
+    verdict: { rejects: 'SAST-02' }
+  },
+  {
+    id: 'constructor-from-a-pattern',
+    origin: 'extension',
+    cite: 'A read of `constructor` that writes no dot and no bracket.',
+    body: 'const { constructor } = () => 0; return String(constructor)',
+    verdict: { rejects: 'SAST-03' }
+  },
+  {
+    id: 'changing-what-every-script-shares',
+    origin: 'extension',
+    cite: 'A built-in changed by a component is changed for the whole page.',
+    body: 'Array.prototype.map = () => []; return null',
+    verdict: { rejects: 'SAST-03' }
+  },
+  {
+    id: 'counting-on-what-it-was-given',
+    origin: 'extension',
+    cite: 'A write that is no assignment.',
+    body: 'passthrough.count++; return null',
+    verdict: { rejects: 'SAST-11' }
+  },
 
   // ── Patterns the ruleset does not reject. Each says why, and what carries it. ──
 
@@ -187,13 +236,6 @@ const extension: CorpusEntry[] = [
     cite: 'Deciding it needs a call graph, whose own failure modes the bound rule deliberately does not take on.',
     body: 'function a (n: number): number { return b(n) }\nfunction b (n: number): number { return a(n) }\nreturn String(a(0))',
     verdict: { escapes: 'undecidable', carriedBy: 'the depth guard, and the fuel guard before it' }
-  },
-  {
-    id: 'ownerDocument-of-a-node-it-holds',
-    origin: 'extension',
-    cite: 'A member on a runtime value, which is why the globals are banned as names instead.',
-    body: 'const node = dom.element("div"); return String(node.ownerDocument)',
-    verdict: { escapes: 'undecidable', carriedBy: 'the inert document, whose defaultView is null' }
   },
   {
     id: 'url-in-markup-it-builds',

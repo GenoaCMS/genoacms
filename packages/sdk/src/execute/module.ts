@@ -10,7 +10,7 @@ type ModuleLoader = (code: string) => Promise<ModuleNamespace>
  * Loaded, or the reason it could not be.
  *
  * Discriminated rather than thrown, for the reason a verdict is: one component failing to evaluate
- * is a fact about that node, and a renderer has to be able to report it without the whole page
+ * is a fact about that node, and a renderer has to be able to report it without the whole composition
  * becoming an exception.
  */
 type Loaded<T> =
@@ -67,7 +67,7 @@ const loadModule = async (
  * name, and a name is free text again.
  *
  * Nothing is looked up by the component's name here as a result, which also removes a way for the
- * page and the artifact to disagree: a node naming one component could not reach into a bundle built
+ * composition and the artifact to disagree: a node naming one component could not reach into a bundle built
  * for another and find something callable.
  */
 const entryFunction = (namespace: ModuleNamespace): Loaded<(...args: never[]) => unknown> => {

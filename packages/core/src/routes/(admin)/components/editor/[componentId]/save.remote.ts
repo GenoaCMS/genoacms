@@ -8,14 +8,14 @@ import { formats } from '#lib/script/database/validators.js'
 
 const versionedBodySchema: Schema = {
   type: 'object',
-  properties: { uid: { type: 'string', format: 'uuid' }, body: { type: 'string' }, version: { type: 'string' } },
-  required: ['uid', 'body', 'version']
+  properties: { uid: { type: 'string', format: 'uuid' }, target: { type: 'string', minLength: 1 }, body: { type: 'string' }, version: { type: 'string' } },
+  required: ['uid', 'target', 'body', 'version']
 }
 
 const validate = validator(versionedBodySchema, { formats })
 
 /**
- * Saving the draft.
+ * Saving the draft of one target.
  *
  * **Explicit, where it used to be automatic.** The editor wrote a second after typing stopped, which
  * meant there was no such thing as an unsaved state and therefore nothing for undo to step through:
@@ -26,14 +26,14 @@ const validate = validator(versionedBodySchema, { formats })
  * the controls keep whatever depth the page was rendered with, and an author who has just saved is
  * told there is nothing to undo until they reload.
  */
-export const saveComponentRemote = form('unchecked', async (data: { uid: string, body: string, version: string }) => {
+export const saveComponentRemote = form('unchecked', async (data: { uid: string, target: string, body: string, version: string }) => {
   const isValid = validate(data)
   if (!isValid) return { status: 'fail', text: 'Invalid data' }
 
   const ctx = requireAuthContext(getRequestEvent().locals) // ACCESS.CHECK-2
 
   try {
-    const saved = await saveUserComponentBody(ctx, data.uid, data.body, data.version)
+    const saved = await saveUserComponentBody(ctx, data.uid, data.target, data.body, data.version)
     return {
       status: 'success',
       text: 'Code saved',

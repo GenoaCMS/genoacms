@@ -17,13 +17,13 @@ const validGrant = { permission: 'db:collection:read', resource: { scope: 'colle
 describe('parseRolesManifest', () => {
   it('parses a well-formed manifest into roles', () => {
     const result = parseRolesManifest(rolesManifest({
-      Editor: [{ permission: 'pages:content_edit', resource: WILDCARD }],
+      Editor: [{ permission: 'compositions:content_edit', resource: WILDCARD }],
       ProductReader: [validGrant]
     }))
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.value).toEqual([
-      { name: 'Editor', grants: [{ permission: 'pages:content_edit', resource: WILDCARD }] },
+      { name: 'Editor', grants: [{ permission: 'compositions:content_edit', resource: WILDCARD }] },
       { name: 'ProductReader', grants: [validGrant] }
     ])
   })
@@ -41,7 +41,7 @@ describe('parseRolesManifest', () => {
   it('rejects a permission that is not in the permission table', () => {
     // The single most important rejection here: an invented permission must not become a grant.
     const result = parseRolesManifest(rolesManifest({
-      Sneaky: [{ permission: 'pages:launch_missiles', resource: WILDCARD }]
+      Sneaky: [{ permission: 'compositions:launch_missiles', resource: WILDCARD }]
     }))
     expect(result.ok).toBe(false)
   })
@@ -70,7 +70,7 @@ describe('parseRolesManifest', () => {
 
   it('rejects an unknown resource scope', () => {
     const result = parseRolesManifest(rolesManifest({
-      Odd: [{ permission: WILDCARD, resource: { scope: 'page', id: 'home' } }]
+      Odd: [{ permission: WILDCARD, resource: { scope: 'composition', id: 'home' } }]
     }))
     expect(result.ok).toBe(false)
   })
@@ -84,7 +84,7 @@ describe('parseRolesManifest', () => {
 
   it('rejects extra properties smuggled into a grant', () => {
     const result = parseRolesManifest(rolesManifest({
-      Extra: [{ permission: 'pages:publish', resource: WILDCARD, superuser: true }]
+      Extra: [{ permission: 'compositions:publish', resource: WILDCARD, superuser: true }]
     }))
     expect(result.ok).toBe(false)
   })
@@ -106,7 +106,7 @@ describe('parseRolesManifest', () => {
     // Fail closed as a whole: salvaging the valid half of a tampered manifest is what an actor
     // with bucket write access would want.
     const result = parseRolesManifest(rolesManifest({
-      Good: [{ permission: 'pages:publish', resource: WILDCARD }],
+      Good: [{ permission: 'compositions:publish', resource: WILDCARD }],
       Bad: [{ permission: 'not:a:permission', resource: WILDCARD }]
     }))
     expect(result.ok).toBe(false)
@@ -171,7 +171,7 @@ describe('parseUsersManifest', () => {
 describe('round trip', () => {
   it('preserves roles through serialize and parse', () => {
     const roles: Role[] = [
-      { name: 'Editor', grants: [{ permission: 'pages:content_edit', resource: WILDCARD }] },
+      { name: 'Editor', grants: [{ permission: 'compositions:content_edit', resource: WILDCARD }] },
       { name: 'ProductReader', grants: [{ permission: 'db:collection:read', resource: { scope: 'collection', id: 'products' } }] }
     ]
     const result = parseRolesManifest(JSON.parse(JSON.stringify(serializeRolesManifest(roles))))
@@ -190,7 +190,7 @@ describe('round trip', () => {
   it('collapses roles sharing a name rather than storing both', () => {
     const roles: Role[] = [
       { name: 'Editor', grants: [] },
-      { name: 'Editor', grants: [{ permission: 'pages:publish', resource: WILDCARD }] }
+      { name: 'Editor', grants: [{ permission: 'compositions:publish', resource: WILDCARD }] }
     ]
     expect(Object.keys(serializeRolesManifest(roles).roles)).toEqual(['Editor'])
   })

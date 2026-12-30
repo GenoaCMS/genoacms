@@ -26,7 +26,7 @@ describe('the principal of a request', () => {
   })
 
   it('ACCESS.CHECK-2: a known principal is handed on', () => {
-    const auth = principal(['pages:read'])
+    const auth = principal(['compositions:read'])
 
     expect(requireAuthContext({ auth })).toBe(auth)
   })

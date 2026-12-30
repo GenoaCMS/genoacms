@@ -27,11 +27,11 @@ invent one.
 | `components:register` | instance |
 | `components:modify` | instance |
 | `components:code` | instance |
-| `pages:read` | instance |
-| `pages:content_edit` | instance |
-| `pages:structure_edit` | instance |
-| `pages:publish` | instance |
-| `pages:delete` | instance |
+| `compositions:read` | instance |
+| `compositions:content_edit` | instance |
+| `compositions:structure_edit` | instance |
+| `compositions:publish` | instance |
+| `compositions:delete` | instance |
 | `config:users:manage` | instance |
 | `config:roles:manage` | instance |
 | `config:keys:manage` | instance |
@@ -40,7 +40,7 @@ invent one.
 
 A few are worth reading twice:
 
-- **`pages:content_edit` and `pages:structure_edit` are different jobs.** Editing the text in a
+- **`compositions:content_edit` and `compositions:structure_edit` are different jobs.** Editing the text in a
   component is content; adding, removing or rearranging components is structure. A copywriter needs
   the first and not the second.
 - **A move is a write, not a delete.** Renaming or relocating an object needs `storage:bucket:write`.
@@ -51,7 +51,7 @@ A few are worth reading twice:
   and *writing its code* — not between the kinds. `components:code` is simply a capability only a
   component authored here has any use for.
 - **Removing a component needs `components:register`**, not `modify`. Removal is the inverse of
-  registration, so a role meant to adjust a component's attributes cannot destroy one that pages
+  registration, so a role meant to adjust a component's attributes cannot destroy one that compositions
   depend on.
 - **`components:register` is about a component's existence**, not its source. Creating and deleting
   need it; reading, editing and publishing the code do not.
@@ -64,8 +64,8 @@ A few are worth reading twice:
 - **`config:keys:manage` covers reading the key registry as well as changing it.** There is no
   separate read permission: the registry is published for consumers to fetch, so there would be
   nothing to withhold. See [signing keys](/guide/signing-keys).
-- **`config:webhooks:manage` covers the [page webhook](/guide/webhooks) delivery settings and the failed
-  deliveries.** Listing a page's webhook URLs needs `pages:publish` instead, and the origins they may
+- **`config:webhooks:manage` covers the [composition webhook](/guide/webhooks) delivery settings and the failed
+  deliveries.** Listing a composition's webhook URLs needs `compositions:publish` instead, and the origins they may
   use are part of the security policy.
 - **There is no `db:collection:schema`.** Restricting a role to part of a collection is done by
   naming fields on its `read` and `write` grants, described below — not by a separate permission.
@@ -129,8 +129,8 @@ authorization: {
   roles: {
     Administrator: [{ permission: '*', resource: '*' }],
     Copywriter: [
-      { permission: 'pages:read', resource: '*' },
-      { permission: 'pages:content_edit', resource: '*' }
+      { permission: 'compositions:read', resource: '*' },
+      { permission: 'compositions:content_edit', resource: '*' }
     ]
   },
   assignments: {

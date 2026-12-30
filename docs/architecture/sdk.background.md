@@ -18,20 +18,20 @@ and rendering needs a DOM. A consumer that only wants a verdict ships no executo
 
 ### D-2
 
-**A fault in the documents fails the page; a fault in a component's code is contained (RESOLVE-1, RENDER-1).** A publication that is absent, does not verify, is not the one pinned, or lacks a value
-refuses the whole page. A component that throws, trips a guard or returns no node is left out, and
+**A fault in the documents fails the composition; a fault in a component's code is contained (RESOLVE-1, RENDER-1).** A publication that is absent, does not verify, is not the one pinned, or lacks a value
+refuses the whole composition. A component that throws, trips a guard or returns no node is left out, and
 its parent renders without it. A component inside a framework's own tree is the framework's (D-16).
-*Why:* a fault in a signed document is tampering or two signed documents disagreeing, and a page
+*Why:* a fault in a signed document is tampering or two signed documents disagreeing, and a composition
 that degrades around it would look ordinary. A fault in code that verified is the author's bug in
 one node.
-*Cost:* one bad publication anywhere hides the whole page.
+*Cost:* one bad publication anywhere hides the whole composition.
 
 ### D-3
 
 **Each publication is fetched and verified once, and all at once (RESOLVE-1).** Every pin of a
 tree is requested before any node is resolved, and nodes of one publication share it.
-*Why:* a page is one wave of fetches, not one per node or per depth.
-*Cost:* a page that fails early may already have requested publications it then discards.
+*Why:* a composition is one wave of fetches, not one per node or per depth.
+*Cost:* a composition that fails early may already have requested publications it then discards.
 
 ### D-4
 
@@ -40,14 +40,14 @@ The SDK holds no database access; the site gives `documents`, a callback per col
 hoists the SDK (INIT-1).
 *Why:* a document is the site's own data, read where it lives (`components/` COMPONENTS.D-23), and each
 collection may live in another database.
-*Cost:* a site registers a resolver for every collection its pages reference.
+*Cost:* a site registers a resolver for every collection its compositions reference.
 
 ### D-5
 
-**A missing resolver refuses the page; a missing document is left out (RESOLVE-3).**
-*Why:* a missing resolver is a site not given what the page is built from, as a missing prebuilt
+**A missing resolver refuses the composition; a missing document is left out (RESOLVE-3).**
+*Why:* a missing resolver is a site not given what the composition is built from, as a missing prebuilt
 component is (RESOLVE-2), and is refused for the same reason. A missing document is a deletion the CMS
-allows (`components/` COMPONENTS.U-16), so a page has to survive it.
+allows (`components/` COMPONENTS.U-16), so a composition has to survive it.
 *Cost:* a component may receive fewer documents than its attribute's `minItems`.
 
 ### D-6
@@ -55,13 +55,13 @@ allows (`components/` COMPONENTS.U-16), so a page has to survive it.
 **Initialization fails when the key manifest cannot be trusted (INIT-1).** `hoistGenoa` reads and verifies the manifest before it answers, and rejects when it cannot.
 *Why:* the CMS and its bucket are not trusted, and every document is verified against the manifest:
 a site that cannot verify the manifest can verify nothing, and should learn it when it starts, not
-once per page.
+once per composition.
 *Cost:* a site whose bucket is unreachable while it starts fails to start, and retrying is the
 site's to do.
 
 ### D-7
 
-**A site configures the SDK once, and reads a page in one call (U-4).** Before RFC-0067, a site hoisted the
+**A site configures the SDK once, and reads a composition in one call (U-4).** Before RFC-0067, a site hoisted the
 SDK, read and checked a tree, then passed its prebuilt components and grants at every render:
 
 ```ts
@@ -75,7 +75,7 @@ const rendered = await genoa.render(tree.value, {
 if (rendered.ok) main.append(rendered.value)          // rendered.failures: contained component faults
 ```
 
-A site now configures everything in one place, and a page is one result:
+A site now configures everything in one place, and a composition is one result:
 
 ```ts
 const genoa = await hoistGenoa({
@@ -84,21 +84,21 @@ const genoa = await hoistGenoa({
   components: svelte({ Hero, Gallery }),
   grants: { fetch: true, passthrough: { locale } }
 })
-const page = await genoa.page('home')     // read, verify, resolve
-if (!page.ok) return refuse(page)        // page.kind: 'absent' | 'refused' | 'unreachable'
-const rendered = await genoa.render(page)   // or <GenoaPage {page} /> in a framework package
+const composition = await genoa.composition('home')     // read, verify, resolve
+if (!composition.ok) return refuse(composition)        // composition.kind: 'absent' | 'refused' | 'unreachable'
+const rendered = await genoa.render(composition)   // or <GenoaComposition {composition} /> in a framework package
 if (rendered.ok) main.append(rendered.value)
 ```
 
 *Why:* every site wrote the same steps and handled four failure shapes, and the components and grants
-never change between pages.
-A page is plain data (U-8): a server can read it and send it to a browser that renders it. A hoist
-that only reads pages takes no `components`, and one that only renders takes no `storage`. A refusal says which kind it is, so a site can answer
+never change between compositions.
+A composition is plain data (U-8): a server can read it and send it to a browser that renders it. A hoist
+that only reads compositions takes no `components`, and one that only renders takes no `storage`. A refusal says which kind it is, so a site can answer
 404 for `absent`, and 503 for `unreachable`. Only failures the SDK recognises are answered that way
 (RESOLVE-4). Any other error rejects, so a bug in the site's code is not reported as an outage.
 
 ```ts
-await genoa.render(page, { passthrough: { locale: request.locale } })   // optional, merged over the hoisted one
+await genoa.render(composition, { passthrough: { locale: request.locale } })   // optional, merged over the hoisted one
 ```
 
 *Cost:* `resolvePage` and `renderPage` stop being entry points, while `Verifier` stays in
@@ -137,32 +137,32 @@ Svelte demo copied four files (`context.ts`, `GenoaComponent.svelte`, `GenoaChil
 `@genoacms/svelte`, `@genoacms/react` and `@genoacms/vue`:
 
 ```svelte
-<GenoaPage page={data.page} />
+<GenoaComposition composition={data.composition} />
 <!-- inside Gallery.svelte, which receives { images, children } -->
 <Children nodes={children} />
 ```
 
 *Why:* the official packages and a third party's adapter for another framework then rest on the same
 contract, so the pattern stays visible. The contract is one function, `mount` (RENDER-3), which puts a
-framework component into a DOM element. `<GenoaPage>` renders in the framework's own tree where it
+framework component into a DOM element. `<GenoaComposition>` renders in the framework's own tree where it
 can, while `genoa.render` and a component under a dynamic one go through `mount`.
 *Cost:* three packages to version and release beside the SDK.
 
 ### D-16
 
-**A component's error in a framework's own tree is the framework's (FRAMEWORK-1, FRAMEWORK-2).** Owner decision, 2026-12-14. RENDER-1 leaves out, or fails the page for, only the components the
+**A component's error in a framework's own tree is the framework's (FRAMEWORK-1, FRAMEWORK-2).** Owner decision, 2026-12-14. RENDER-1 leaves out, or fails the composition for, only the components the
 SDK itself calls. A framework package reports what its framework tells it about a mounted component,
-and contains nothing in the tree of `<GenoaPage>`.
+and contains nothing in the tree of `<GenoaComposition>`.
 *Why:* a framework has its own error boundaries and handlers, which the application already uses.
-*Cost:* the same broken component fails a page without a framework, and not one shown by a package.
+*Cost:* the same broken component fails a composition without a framework, and not one shown by a package.
 
 ### D-11
 
-**A page names its slots (RESOLVE-1).** Each resolved node lists which of its values
+**A composition names its slots (RESOLVE-1).** Each resolved node lists which of its values
 hold child nodes. Until RFC-0067 `isChildren` told a slot from a list of documents by the identity of the
-array, which a page sent from a server to a browser loses.
-*Why:* a page is plain data (U-8), so what a value is must travel with it, as data.
-*Cost:* `isChildren` is gone, and a consumer that walks a page reads `slots`.
+array, which a composition sent from a server to a browser loses.
+*Why:* a composition is plain data (U-8), so what a value is must travel with it, as data.
+*Cost:* `isChildren` is gone, and a consumer that walks a composition reads `slots`.
 
 ### D-12
 
@@ -174,18 +174,18 @@ place names.
 
 ### D-10
 
-**A page shown can be replaced by a signed draft, on request (U-7).** A
-site opts in on a hoist that reads, and the SDK then accepts the drafts the page editor posts to the
+**A composition shown can be replaced by a signed draft, on request (U-7).** A
+site opts in on a hoist that reads, and the SDK then accepts the drafts the composition editor posts to the
 window:
 
 ```ts
 const genoa = await hoistGenoa({ rootPublicKey, storage, components: svelte({ Hero }) })
-genoa.preview({ origin: 'https://cms.example.com' })   // <GenoaPage> now shows drafts of its page
+genoa.preview({ origin: 'https://cms.example.com' })   // <GenoaComposition> now shows drafts of its composition
 ```
 
-A draft is refused by the ordinary page path, and a published page by the preview path.
-*Why:* an editor sees a saved, unpublished page in the real site (issue #30).
-*Cost:* the draft format is a contract shared with core. A browser that renders its server's pages
+A draft is refused by the ordinary composition path, and a published composition by the preview path.
+*Why:* an editor sees a saved, unpublished composition in the real site (issue #30).
+*Cost:* the draft format is a contract shared with core. A browser that renders its server's compositions
 needs a hoist that reads before it can preview.
 
 ### D-13
@@ -193,11 +193,11 @@ needs a hoist that reads before it can preview.
 **A draft is a signed document type of its own, with the flag inside (PREVIEW-1).**
 
 ```ts
-{ alg: 'ML-DSA-65', keyId, signature, type: 'genoacms.pageDraft.v1',
+{ alg: 'ML-DSA-65', keyId, signature, type: 'genoacms.compositionDraft.v1',
   payload: { draft: true, name: 'home', signedAt: 1797206400000, root } }
 ```
 
-*Why:* the type is under the signature (`signing.md` SIGNING.ENVELOPE-2), so a draft written where a published page
+*Why:* the type is under the signature (`signing.md` SIGNING.ENVELOPE-2), so a draft written where a published composition
 is read is refused by every SDK, those without a preview too. The subordinate key signs both, so no
 new key exists (U-9).
 *Cost:* core's signer and every SDK learn one more type, and the flag repeats what the type says.
@@ -208,28 +208,28 @@ new key exists (U-9).
 SDK writes it to no storage and no cache, and no load path answers it. Closing the channel or the
 preview discards it. `signedAt` only orders drafts: an older one never replaces a newer one.
 *Why:* a draft is used only while an editor has the preview open (U-9). What stops it being misused is
-the origin check, the draft flag, the page's name and that nothing keeps it.
+the origin check, the draft flag, the composition's name and that nothing keeps it.
 *Cost:* a signed draft someone kept can be shown again, at any later time, by a window of the CMS's
 origin that frames the site. Revoking its key is the only way to end it.
 
 ### D-15
 
-**The site says which page it shows, and a draft arrives as a page (PREVIEW-2, PREVIEW-3).** The framework packages say it themselves. A site without one writes the swap:
+**The site says which composition it shows, and a draft arrives as a composition (PREVIEW-2, PREVIEW-3).** The framework packages say it themselves. A site without one writes the swap:
 
 ```ts
 genoa.ondraft('home', async draft => {            // undefined: the draft is discarded
-  const next = await genoa.render(draft ?? page)
+  const next = await genoa.render(draft ?? composition)
   if (next.ok) main.replaceChildren(next.value)
   else if (!draft) main.replaceChildren()       // nothing is published to go back to
 })
 ```
 
 A listener added while a draft is held gets it at once, and the editor answers each `ready` with its
-latest draft (PREVIEW-2). So a page shown again gets its draft back.
-*Why:* the SDK cannot tell which of the pages it read is on screen. A draft is the plain data
-`genoa.page` answers, so it renders as a published page does. A page never published can be
-previewed, since a failed page carries its name too (RESOLVE-4).
-*Cost:* a site that answers 404 without showing the page cannot preview a page never published.
+latest draft (PREVIEW-2). So a composition shown again gets its draft back.
+*Why:* the SDK cannot tell which of the compositions it read is on screen. A draft is the plain data
+`genoa.composition` answers, so it renders as a published composition does. A composition never published can be
+previewed, since a failed composition carries its name too (RESOLVE-4).
+*Cost:* a site that answers 404 without showing the composition cannot preview a composition never published.
 
 ### D-17
 
@@ -268,7 +268,7 @@ text: () => { throw new NoDocumentError() }          // without one
 
 *Why:* a consumer may have no DOM at all, and a component that only arranges its children or returns
 something built from `passthrough` needs none. A component may also pass anything as text.
-*Cost:* a mistake shows late: a missing document only on the first call, and an object on the page as
+*Cost:* a mistake shows late: a missing document only on the first call, and an object on the composition as
 `[object Object]` rather than as an error.
 
 ### D-20
@@ -313,7 +313,7 @@ agreement attests to the framing, not to the scheme.
 return () => { queueMicrotask(() => { root.unmount() }) }
 ```
 
-*Why:* React refuses to unmount a root while it renders, which is when a page removes a mounted one.
+*Why:* React refuses to unmount a root while it renders, which is when a composition removes a mounted one.
 *Cost:* the component stays mounted for a moment after its `Unmount` returns.
 
 ### D-24
@@ -327,19 +327,19 @@ all that the CMS publishes.
 
 ### D-25
 
-**A delegated preview grant scopes an ephemeral keypair to one page and a short lifetime (PREVIEW-4).** A `genoacms.previewGrant.v1` envelope signed by a subordinate key binds one `ML-DSA-65` public key to a single `page` and an `expiresAt` at most 900,000 ms after `issuedAt`.
-*Why:* Signing each live edit on the server adds a network round trip per keystroke, while a symmetric token would require sharing a secret with the consuming site. A short-lived delegated public key keeps the SDK's public-key trust model intact and limits exposure to one page and one short window.
-*Cost:* The SDK checks the grant's expiry against the client clock, caches verified grants until expiry, and refuses drafts whose page name does not match the grant.
+**A delegated preview grant scopes an ephemeral keypair to one composition and a short lifetime (PREVIEW-4).** A `genoacms.previewGrant.v1` envelope signed by a subordinate key binds one `ML-DSA-65` public key to a single `composition` and an `expiresAt` at most 900,000 ms after `issuedAt`.
+*Why:* Signing each live edit on the server adds a network round trip per keystroke, while a symmetric token would require sharing a secret with the consuming site. A short-lived delegated public key keeps the SDK's public-key trust model intact and limits exposure to one composition and one short window.
+*Cost:* The SDK checks the grant's expiry against the client clock, caches verified grants until expiry, and refuses drafts whose composition name does not match the grant.
 
 ### D-26
 
-**Preview drafts verify through one delegated path, replacing server-signed drafts (PREVIEW-1, PREVIEW-3, PREVIEW-4).** Breaking change: every `genoacms.pageDraft.v1` envelope must be accompanied by a valid `genoacms.previewGrant.v1` envelope; direct subordinate-key draft verification is removed.
+**Preview drafts verify through one delegated path, replacing server-signed drafts (PREVIEW-1, PREVIEW-3, PREVIEW-4).** Breaking change: every `genoacms.compositionDraft.v1` envelope must be accompanied by a valid `genoacms.previewGrant.v1` envelope; direct subordinate-key draft verification is removed.
 *Why:* Matches `signing.md` SIGNING.D-7 (one format, no dual path): removing the legacy path eliminates dual-clock ordering conflicts and keeps verification simple.
-*Cost:* Sites on SDK 0.3.0 must upgrade to preview pages from core after RFC-0072.
+*Cost:* Sites on SDK 0.3.0 must upgrade to preview compositions from core after RFC-0072.
 
 ### D-27
 
-**Preview node binding uses framework context actions/hooks with zero wrapper `<div>` elements (INIT-1, READ-2, RESOLVE-1, RENDER-1, FRAMEWORK-1, FRAMEWORK-2, PREVIEW-5).** Published trees refuse `nodeUid` (`node-uid-unexpected`). For preview drafts, framework packages provide `nodeUid` in node context and export `useGenoaNode()` (Svelte `use:` action, React props spread, Vue `v-bind` ref) and `useGenoaNodeUid()` (plus `genoa.selectNode(page, nodeUid)`), stamping `data-genoa-node` directly onto opted-in elements with zero wrapper DOM nodes.
+**Preview node binding uses framework context actions/hooks with zero wrapper `<div>` elements (INIT-1, READ-2, RESOLVE-1, RENDER-1, FRAMEWORK-1, FRAMEWORK-2, PREVIEW-5).** Published trees refuse `nodeUid` (`node-uid-unexpected`). For preview drafts, framework packages provide `nodeUid` in node context and export `useGenoaNode()` (Svelte `use:` action, React props spread, Vue `v-bind` ref) and `useGenoaNodeUid()` (plus `genoa.selectNode(composition, nodeUid)`), stamping `data-genoa-node` directly onto opted-in elements with zero wrapper DOM nodes.
 *Why:* Inserting automatic `<div style="display: contents">` wrappers breaks Three.js scene graphs (Threlte, React Three Fiber, TresJS), `<svg>`, `<table>`, and CSS direct-child combinators (`> *`, `:nth-child`). Context hooks keep named component props pure, emit zero extra DOM, and let 3D/custom components call `genoa.selectNode` directly.
 *Cost:* Prebuilt components opt into click-to-select with one line (`use:editable` / `{...useGenoaNode()}` / `v-bind="useGenoaNode()"`).
 
@@ -351,7 +351,7 @@ all that the CMS publishes.
 
 ### D-29
 
-**Editor selection state lives on the hoisted SDK beside the draft board (U-11, INIT-1, PREVIEW-6).** (RFC-0075.) `Genoa` exposes `selectedNode(page)` and `onselection(page, listener)`, fed by the existing `highlight` message:
+**Editor selection state lives on the hoisted SDK beside the draft board (U-11, INIT-1, PREVIEW-6).** (RFC-0075.) `Genoa` exposes `selectedNode(composition)` and `onselection(composition, listener)`, fed by the existing `highlight` message:
 
 ```ts
 const focus = (nodeUid?: string) => { const mesh = artworks.get(nodeUid ?? ''); if (mesh) moveCameraTo(mesh.position) }
@@ -359,8 +359,21 @@ genoa.ondraft('sala-3d', draft => { rebuildScene(draft ?? published); focus(geno
 genoa.onselection('sala-3d', focus)
 ```
 
-*Why:* "selection" is symmetric with `selectNode` and `ondraft`, while "highlight" stays the wire message and DOM overlay. Holding the single `{ page, nodeUid }` beside the draft board lets sites subscribe before `preview` and keep listeners across a reopened channel. Exposing `selectedNode` alongside `onselection` handles the editor sending `highlight` before the debounced draft arrives. Alternatives rejected: an `onhighlight` callback alone (forces every site to store the value to survive late drafts), a subscription on `PageView` (recreated per draft), and framework helpers (unnecessary).
-*Cost:* Adding two required members to `Genoa` is breaking for consumers who implement the interface by hand. The SDK does not verify that `nodeUid` exists in the page tree.
+*Why:* "selection" is symmetric with `selectNode` and `ondraft`, while "highlight" stays the wire message and DOM overlay. Holding the single `{ composition, nodeUid }` beside the draft board lets sites subscribe before `preview` and keep listeners across a reopened channel. Exposing `selectedNode` alongside `onselection` handles the editor sending `highlight` before the debounced draft arrives. Alternatives rejected: an `onhighlight` callback alone (forces every site to store the value to survive late drafts), a subscription on `CompositionView` (recreated per draft), and framework helpers (unnecessary).
+*Cost:* Adding two required members to `Genoa` is breaking for consumers who implement the interface by hand. The SDK does not verify that `nodeUid` exists in the composition tree.
+
+### D-30
+
+**A site says how another runtime becomes a DOM node (RENDER-4, RENDER-5, RESOLVE-5).**
+
+```ts
+components: svelte({ Hero }, { runtimes: { wasm: PixelCanvas } })
+```
+
+*Why:* U-12. The bytes of a component can be pixels, a sound or a text, and only the site knows. One function for each platform keeps the SDK free of
+knowledge about any of them. `runWasm` is a help, not a part of the contract: a site can run the module in its own way.
+*Cost:* a composition with a `wasm` component shows nothing on a site that registers no runtime, and says why. A site whose Content Security
+Policy limits scripts, with `script-src` or `default-src`, has to allow `'wasm-unsafe-eval'`. Two sites can show the same bytes differently.
 
 ## Author decisions
 
@@ -377,6 +390,7 @@ genoa.onselection('sala-3d', focus)
 | U-9 | 2026-12-14, issue #30: The preview shows a saved, unpublished page in the real site, one draft when the editor opens a page whose saved state differs from its publication, then one per save, and none while typing. The server builds the draft as publishing builds a tree, and signs it with the subordinate key and a time, with no preview key of its own. The draft flag is inside the signed payload, and the draft names its page. A draft has no expiry: the site holds it in memory only, while the preview is open. Dynamic components run their published code only. Sites without the SDK are not supported. | U-7; D-10, D-13, D-14, D-15; PREVIEW-1 to PREVIEW-3 |
 | U-10 | 2026-12-15, RFC-0072: Replaces server-signed drafts with browser-signed drafts backed by a 10-minute `genoacms.previewGrant.v1` envelope signed by a subordinate key (breaking change to preview). Preview drafts carry `nodeUid` on each node, exposed through framework context hooks (`useGenoaNode` / `useGenoaNodeUid`) and `genoa.selectNode` with zero wrapper DOM elements, while verified publications are cached in memory. | D-25, D-26, D-27, D-28; INIT-1, READ-2, RESOLVE-1, RENDER-1, FRAMEWORK-1, FRAMEWORK-2, PREVIEW-1, PREVIEW-2, PREVIEW-3, PREVIEW-4, PREVIEW-5 |
 | U-11 | 2026-12-21, issue #61: RFC-0075. The hoisted SDK exposes `genoa.selectedNode(page)` and `genoa.onselection(page, listener)` fed by the existing `highlight` message, so non-DOM renderers can react to editor selection with no protocol change and no framework helpers. | D-29; INIT-1, PREVIEW-6 |
+| U-12 | 2026-12-27, issue #70: how a component of another runtime is shown on a website is the website's to define, with a function or a component of its framework. | D-30; RENDER-4, RENDER-5 |
 
 ## Closed findings
 
