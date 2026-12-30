@@ -1,5 +1,12 @@
 # @genoacms/demo-support
 
+## 0.0.5
+
+### Patch Changes
+
+- Updated dependencies [[`7584051`](https://github.com/GenoaCMS/genoacms/commit/7584051ceecf36516e29d343a2a00bef9ed340ac), [`ea57a18`](https://github.com/GenoaCMS/genoacms/commit/ea57a18cf4985809e64ba217077608a6f9fa1398), [`5dc9854`](https://github.com/GenoaCMS/genoacms/commit/5dc985452f04361f663c0ad080bdbda409b5ec34), [`1392028`](https://github.com/GenoaCMS/genoacms/commit/1392028f8cc2c143d4dc7d0a7b24a931e5580685)]:
+  - @genoacms/sdk@0.5.0
+
 ## 0.0.4
 
 ### Patch Changes

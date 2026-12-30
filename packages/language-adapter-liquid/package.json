@@ -1,6 +1,6 @@
 {
   "name": "@genoacms/language-adapter-liquid",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "description": "Liquid language adapter for GenoaCMS: compiles a component written as a Liquid template to a JavaScript module",
   "repository": {

@@ -1,5 +1,134 @@
 # @genoacms/core
 
+## 0.10.0
+
+### Minor Changes
+
+- [#74](https://github.com/GenoaCMS/genoacms/pull/74) [`c72dcc4`](https://github.com/GenoaCMS/genoacms/commit/c72dcc46e906b3cadf11da352e04c4681aa98b2a) Thanks [@Hejtmus](https://github.com/Hejtmus)! - MCP agents no longer get the raw text of a failing store or service. Only refusals an agent can act on keep their text; every other failure answers a message naming the likely cause, with a reference to the full error in the server log.
+
+  The text after `tools/failed:` and `collection/unverifiable:` has changed, and every composition tool now answers `compositions/no-such-composition: <name>` for a missing composition.
+
+- [#72](https://github.com/GenoaCMS/genoacms/pull/72) [`f56e2b3`](https://github.com/GenoaCMS/genoacms/commit/f56e2b318bb22afdaeac400aaf39918800296dc0) Thanks [@Hejtmus](https://github.com/Hejtmus)! - The listing of a collection loads 50 documents at a time, and `Show more` loads the next ones, instead of reading the whole collection. The filter and Select all cover the documents loaded so far.
+
+- [#73](https://github.com/GenoaCMS/genoacms/pull/73) [`b3cddaf`](https://github.com/GenoaCMS/genoacms/commit/b3cddaf9928401ee7fa3c3b6b58985090dbca6b2) Thanks [@Hejtmus](https://github.com/Hejtmus)! - The listing of a collection has a search that the database runs over the whole collection. It replaces the filter, which covered only the loaded documents. Mark the fields to search with `uiSchema: { title: { searchable: true } }`; the document id is always searchable. Firestore matches the start of a text, case included; DynamoDB any part of it, case included; PostgreSQL any part of it, ignoring case.
+
+  For database adapters: `textSearch` is a new required member, `getCollection` takes `search`, and the conformance suite checks both.
+
+  For agents: `list_documents` accepts a condition on the key field from a principal limited to some fields, and a query that needs an index answers a reference in place of the store's error, which is logged under it.
+
+- [#83](https://github.com/GenoaCMS/genoacms/pull/83) [`8676c22`](https://github.com/GenoaCMS/genoacms/commit/8676c2242b7b9bc8764bb3f910854b4f20a4e6fa) Thanks [@Hejtmus](https://github.com/Hejtmus)! - **Breaking.** A component stands only where it can run. The composition editor, saving, the agent tools, building and the live preview refuse a
+  dynamic component that has no build for a platform the component above it is built for, with `compositions/does-not-fit`.
+
+  They also refuse, with `components/publish-again`, a dynamic component published before components had targets. **Publish each such component
+  again** before you add it to a composition, or build or preview a composition that holds it.
+
+- [#81](https://github.com/GenoaCMS/genoacms/pull/81) [`f2bb81f`](https://github.com/GenoaCMS/genoacms/commit/f2bb81f5ff92a6d170627bca8002fbba1cb85674) Thanks [@Hejtmus](https://github.com/Hejtmus)! - A component written in the CMS can be created in any language the instance has configured. With several languages, the register dialog asks for one, and the agent tool `create_component` takes a `language` argument. The code editor shows the component's language. With one language nothing changes.
+
+  An agent or a script that creates dynamic components without a language is refused once a second language is configured. The refusal lists the names to choose from.
+
+  For code that uses `@genoacms/config/host`: the host has `languages`, and `languageNotConfigured` is exported.
+
+- [#83](https://github.com/GenoaCMS/genoacms/pull/83) [`7584051`](https://github.com/GenoaCMS/genoacms/commit/7584051ceecf36516e29d343a2a00bef9ed340ac) Thanks [@Hejtmus](https://github.com/Hejtmus)! - A dynamic component has targets: one body for each platform it is written for, all published together.
+
+  Breaking: publish every dynamic component again and build every composition again, because the SDK refuses a publication made before. A language adapter declares `platforms` in its descriptor, takes a `platform` in every method and answers `platformBound`. The agent tool `save_component_source` takes `target`. A body saved while its component is being published is no longer lost.
+
+- [#83](https://github.com/GenoaCMS/genoacms/pull/83) [`ea57a18`](https://github.com/GenoaCMS/genoacms/commit/ea57a18cf4985809e64ba217077608a6f9fa1398) Thanks [@Hejtmus](https://github.com/Hejtmus)! - Before you update, take `pages:read`, `pages:content_edit`, `pages:structure_edit`, `pages:publish` and `pages:delete` out of every stored role. One stored role that still holds one sets all stored roles aside. A role of the config that holds one does not type-check, and nobody gets in until the config is corrected and deployed again.
+
+  **Breaking:** pages are now called compositions, everywhere. No old name keeps working and nothing stored is moved, so update the CMS and its sites together.
+
+  - Stored pages, their trees and build records are not listed and not served. The files stay under `.genoacms/pages/`; compositions are stored under `.genoacms/compositions/`. Change any storage rule or CDN rewrite of your own that names the old path.
+  - The permissions are `compositions:read`, `compositions:content_edit`, `compositions:structure_edit`, `compositions:publish` and `compositions:delete`.
+  - The screens are at `/components/compositions`, and reasons start with `compositions/`.
+  - The signed types are `genoacms.compositionTree.v1`, `genoacms.compositionDraft.v1` and `genoacms.compositionWebhook.v1`. A document of an old type is refused with `envelope-wrong-type`.
+  - A webhook receiver gets `composition.built` with the member `composition`. A failed delivery of a page can only be deleted.
+  - The activity record names actions `composition.*` and their target `composition`. Entries written before keep the old names.
+  - A link value holds `compositionName`.
+  - The SDK: `genoa.composition()`, `Composition`, `CompositionView`, `DraftComposition`, `verifier.compositionTree()`, `compositionDraft()`, `compositionEvent()`, `compositionTreeDigest()`, and `<GenoaComposition composition>` in the Svelte, React and Vue packages.
+  - The agent tools are `list_compositions`, `get_composition`, `create_composition`, `build_composition` and `delete_composition`, and tools take `composition` where they took `page`.
+
+- [#81](https://github.com/GenoaCMS/genoacms/pull/81) [`556abbd`](https://github.com/GenoaCMS/genoacms/commit/556abbd315a77339ab474707bd5be1db5e712729) Thanks [@Hejtmus](https://github.com/Hejtmus)! - `languages.providers` is now a list, and each language adapter declares which language it is for. A config of the old form does not load any more: change it.
+
+  ```ts
+  // before
+  export const languages = {
+    providers: {
+      typescript: languageProvider("@genoacms/language-adapter-ts", {
+        target: "es2020",
+      }),
+    },
+  };
+
+  // after
+  export const languages = {
+    providers: [
+      languageProvider("@genoacms/language-adapter-ts", { target: "es2020" }),
+    ],
+  };
+  ```
+
+  For language adapters: the descriptor needs `language`, such as `'typescript'`. Update the adapter together with `@genoacms/config`.
+
+- [#81](https://github.com/GenoaCMS/genoacms/pull/81) [`a9c61c0`](https://github.com/GenoaCMS/genoacms/commit/a9c61c098c60bd10f5b52a9cbf879c1bb3ba143f) Thanks [@Hejtmus](https://github.com/Hejtmus)! - Components can be written as Liquid templates. The new package `@genoacms/language-adapter-liquid`
+  compiles a template into a JavaScript module when the component is published, so a site needs no
+  change. A misspelled variable, an unclosed element or a script address is refused when publishing.
+  To use it, add the adapter to `languages.providers` in your config. The code editor colours Liquid.
+
+- [#81](https://github.com/GenoaCMS/genoacms/pull/81) [`8c07fd3`](https://github.com/GenoaCMS/genoacms/commit/8c07fd363c101aae3f06e3d0ff05edb55fe7aec4) Thanks [@Hejtmus](https://github.com/Hejtmus)! - Markdown can no longer change anything around it. Until now, a `<style>` in a document's markdown restyled the whole CMS for everyone who opened the document, and one in a composition's markdown restyled the published page. A `<form>` in it could ask for a password there.
+
+  Compositions lose `style` and `form` elements in markdown at their next build. Inline styles stay.
+
+- [#77](https://github.com/GenoaCMS/genoacms/pull/77) [`da5e755`](https://github.com/GenoaCMS/genoacms/commit/da5e755d7fad00eceb9279eb8671b3b5a6ce4acc) Thanks [@Hejtmus](https://github.com/Hejtmus)! - People set up a passkey from a setup link and sign in with it, so an instance with `authentication.passkeys` needs no other way to sign in. `genoa passkey-link <subject>` makes the link, which works once and for 24 hours. `genoa passkey-reset` ends every passkey, setup link and session signed in with a passkey, and `genoa rotate-root` now does the same. People add and remove their own passkeys in Configuration, and a manager adds a person and makes their setup link in Roles and access.
+
+- [#77](https://github.com/GenoaCMS/genoacms/pull/77) [`ec9203e`](https://github.com/GenoaCMS/genoacms/commit/ec9203e537bbd864ab497de6cbd399cc63229721) Thanks [@Hejtmus](https://github.com/Hejtmus)! - An authentication adapter can ask for a passkey as a step of a sign-in: a step of kind `webauthn`, whose answer `respond` gets as `credential`. GenoaCMS does not check the credential, so the adapter has to verify it completely. A first screen cannot offer the step. The step needs HTTPS or `localhost`.
+
+  For authentication adapters written in TypeScript: `Step` now has two kinds, so code that reads `option.step.fields` of a challenge has to check `kind` first.
+
+- [#77](https://github.com/GenoaCMS/genoacms/pull/77) [`9b9854d`](https://github.com/GenoaCMS/genoacms/commit/9b9854dc4747ec34ef0f36ebce8283851edf8621) Thanks [@Hejtmus](https://github.com/Hejtmus)! - An authentication adapter declares how its users sign in: its first screen, and each step that follows. With several providers the user chooses one, and only that one sees what they enter. A provider can ask for a further step, such as a code.
+
+  **Breaking for authentication adapters:** `authenticate(email, password)` is replaced by `signIn` and `respond(submission)`. An adapter that takes an email and a password changes one line: `...passwordSignIn(authenticate)` from `@genoacms/contracts/authentication`. The rejection `second-factor-required` is replaced by `unsupported-step`.
+
+  **Breaking for adapter tests:** `runAuthenticationConformance` takes identities as `{ subject, email, steps }`, and `secondFactor` is replaced by `severalSteps`.
+
+  `authenticationProvider` takes an optional `{ label }`, which the login page lists the provider by. Its return type, `AuthenticationProviderEntry`, is exported. Failed sign-ins are also counted for an account on the steps after its password.
+
+  The interface says `Sign in` and `Sign out` everywhere. When a session cannot be stored, the login page says that signing in is unavailable, where it showed an error page.
+
+- [#77](https://github.com/GenoaCMS/genoacms/pull/77) [`f361fcd`](https://github.com/GenoaCMS/genoacms/commit/f361fcdd5cd1f3fe7a5de52628be33606243ad5b) Thanks [@Hejtmus](https://github.com/Hejtmus)! - GenoaCMS can keep people's passkeys itself and sign them in with them, switched on by `authentication.passkeys: { origin }` in the config. `authentication.providers` may then be empty, and a person can be declared as `passkey:<subject>` in `authorization.assignments`.
+
+  An authentication provider may no longer be named `passkey`, with the stanza or without it. A config that uses the name has to rename the provider, and its accounts with it.
+
+### Patch Changes
+
+- [#77](https://github.com/GenoaCMS/genoacms/pull/77) [`eb50a14`](https://github.com/GenoaCMS/genoacms/commit/eb50a1423b35031df86c0c13940ff486df8f8dc8) Thanks [@Hejtmus](https://github.com/Hejtmus)! - Security: a forged component identifier can no longer reach other files. Until now, a person or an agent allowed to register components and to upload files to the default bucket could delete other data of the CMS, such as its roles and sessions.
+
+- [#83](https://github.com/GenoaCMS/genoacms/pull/83) [`a26a898`](https://github.com/GenoaCMS/genoacms/commit/a26a898586f0fd7bb5a42890650bfdcb505fb9ee) Thanks [@Hejtmus](https://github.com/Hejtmus)! - A component in TypeScript can also be built for `wasm`: a WebAssembly module that imports nothing and returns bytes, which any program can run. The compiler is bundled into the package.
+
+  For the web, getters, setters, constructors, computed defaults and field values now spend the limits of a component, and a body that closes the function it stands in is refused. Such a component cannot be published again until it is corrected.
+
+- [#78](https://github.com/GenoaCMS/genoacms/pull/78) [`f3570f1`](https://github.com/GenoaCMS/genoacms/commit/f3570f1082eecf8fd8dd0221cc66170bcc06f026) Thanks [@Hejtmus](https://github.com/Hejtmus)! - When the stored roles and accounts cannot be read or are damaged, `Roles and access` says so in words instead of showing a reason code and a path, and the reason is in the log. A screen reader now hears that a passkey is being saved or removed, or that a setup link is being made.
+
+- [#79](https://github.com/GenoaCMS/genoacms/pull/79) [`0402b88`](https://github.com/GenoaCMS/genoacms/commit/0402b88f5e27686e66d1372a35bda9eb1840dcea) Thanks [@Hejtmus](https://github.com/Hejtmus)! - The composition preview no longer stops, or asks the server for preview grants without end, when the computer's clock is wrong or the computer has slept. After `Reload`, it stays live for as long as the page is open, and a preview that has stopped starts again.
+
+  A saved link to a composition that no longer exists now shows `Preview unavailable` with the reason, as building the composition would fail, instead of previewing an empty link. A link typed while the preview is still updating is no longer shown without its address. When storage fails, the preview says so instead of showing empty links.
+
+  In the composition editor, a document picked but not yet saved keeps showing after you switch to another node and back. When the preview URL or the webhook URLs cannot be saved, the reason is shown, and unsaved edits stay.
+
+  The activity record of a saved composition now also names a component moved to another slot of the same parent.
+
+- [#77](https://github.com/GenoaCMS/genoacms/pull/77) [`806f54b`](https://github.com/GenoaCMS/genoacms/commit/806f54b67770d4b5923ff7f0dc065a7093f06fa5) Thanks [@Hejtmus](https://github.com/Hejtmus)! - Security: a forged session cookie can no longer reach other files. Until now, anyone could delete any `.json` file in the default bucket without signing in, by signing out with a cookie that named that file as its session. Core now accepts only session identifiers of the form it makes itself. Every version since 0.1.0 is affected, so update as soon as you can. People who are signed in stay signed in.
+
+- [#77](https://github.com/GenoaCMS/genoacms/pull/77) [`1e76a5a`](https://github.com/GenoaCMS/genoacms/commit/1e76a5a087cfb458eaf6a188294495825f087e46) Thanks [@Hejtmus](https://github.com/Hejtmus)! - A short storage outage no longer signs people out. When a session cannot be read at the moment it renews, the request fails, and the next one carries on with the same session. Before, the cookie was cleared and the person had to sign in again.
+
+- [#72](https://github.com/GenoaCMS/genoacms/pull/72) [`c147779`](https://github.com/GenoaCMS/genoacms/commit/c147779bc806761a592ed73a29b0a2bc00a6a603) Thanks [@Hejtmus](https://github.com/Hejtmus)! - When `Show more` in the storage browser fails, it says so, and clicking it again asks the server again instead of repeating the failure.
+
+- [#77](https://github.com/GenoaCMS/genoacms/pull/77) [`2f6b9b2`](https://github.com/GenoaCMS/genoacms/commit/2f6b9b2274d28f8a2123aa333df9aa74dbfbbe04) Thanks [@Hejtmus](https://github.com/Hejtmus)! - While the stored accounts cannot be read, GenoaCMS no longer treats their people as unknown. A sign-in with the right password says that signing in does not work right now, and does not count as a failed attempt. A person who is signed in reads that their permissions cannot be read right now, not `unauthenticated`. An agent gets the status 503, not a denial for each tool call. People and agents declared in the config work as before.
+
+- Updated dependencies [[`0a93c15`](https://github.com/GenoaCMS/genoacms/commit/0a93c15aeb5a96245e875130f58fa9a026315ed9), [`b3cddaf`](https://github.com/GenoaCMS/genoacms/commit/b3cddaf9928401ee7fa3c3b6b58985090dbca6b2), [`8206ec6`](https://github.com/GenoaCMS/genoacms/commit/8206ec6461612c0485999aad8caee721fdc6d788), [`f2bb81f`](https://github.com/GenoaCMS/genoacms/commit/f2bb81f5ff92a6d170627bca8002fbba1cb85674), [`7584051`](https://github.com/GenoaCMS/genoacms/commit/7584051ceecf36516e29d343a2a00bef9ed340ac), [`a26a898`](https://github.com/GenoaCMS/genoacms/commit/a26a898586f0fd7bb5a42890650bfdcb505fb9ee), [`ea57a18`](https://github.com/GenoaCMS/genoacms/commit/ea57a18cf4985809e64ba217077608a6f9fa1398), [`556abbd`](https://github.com/GenoaCMS/genoacms/commit/556abbd315a77339ab474707bd5be1db5e712729), [`ec9203e`](https://github.com/GenoaCMS/genoacms/commit/ec9203e537bbd864ab497de6cbd399cc63229721), [`9b9854d`](https://github.com/GenoaCMS/genoacms/commit/9b9854dc4747ec34ef0f36ebce8283851edf8621), [`f361fcd`](https://github.com/GenoaCMS/genoacms/commit/f361fcdd5cd1f3fe7a5de52628be33606243ad5b)]:
+  - @genoacms/language-adapter-ts@0.4.0
+  - @genoacms/contracts@0.5.0
+  - @genoacms/config@0.5.0
+  - @genoacms/internal@0.5.0
+
 ## 0.9.0
 
 ### Minor Changes

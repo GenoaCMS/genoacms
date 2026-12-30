@@ -1,6 +1,6 @@
 {
   "name": "@genoacms/e2e-authentication",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "private": true,
   "description": "Authentication adapter with several sign-in steps, for the tests of GenoaCMS only",
   "type": "module",
