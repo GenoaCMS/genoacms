@@ -24,9 +24,9 @@ const link = (name: string): void => {
 }
 
 const unpack = (): void => {
-  const archive = execFileSync('npm', ['pack', '--silent', '--ignore-scripts', '--pack-destination', consumer], { cwd: PACKAGE, encoding: 'utf8' }).trim().split('\n').pop() as string
+  const archive = execFileSync('pnpm', ['pack', '--config.ignore-scripts=true', '--pack-destination', consumer], { cwd: PACKAGE, encoding: 'utf8' }).trim().split('\n').pop() as string
   mkdirSync(installed, { recursive: true })
-  execFileSync('tar', ['-xzf', join(consumer, archive), '-C', installed, '--strip-components=1'])
+  execFileSync('tar', ['-xzf', archive, '-C', installed, '--strip-components=1'])
 }
 
 const filesUnder = (directory: string): string[] =>
