@@ -1,5 +1,61 @@
 # @genoacms/config
 
+## 0.5.0
+
+### Minor Changes
+
+- [#81](https://github.com/GenoaCMS/genoacms/pull/81) [`f2bb81f`](https://github.com/GenoaCMS/genoacms/commit/f2bb81f5ff92a6d170627bca8002fbba1cb85674) Thanks [@Hejtmus](https://github.com/Hejtmus)! - A component written in the CMS can be created in any language the instance has configured. With several languages, the register dialog asks for one, and the agent tool `create_component` takes a `language` argument. The code editor shows the component's language. With one language nothing changes.
+
+  An agent or a script that creates dynamic components without a language is refused once a second language is configured. The refusal lists the names to choose from.
+
+  For code that uses `@genoacms/config/host`: the host has `languages`, and `languageNotConfigured` is exported.
+
+- [#83](https://github.com/GenoaCMS/genoacms/pull/83) [`7584051`](https://github.com/GenoaCMS/genoacms/commit/7584051ceecf36516e29d343a2a00bef9ed340ac) Thanks [@Hejtmus](https://github.com/Hejtmus)! - A dynamic component has targets: one body for each platform it is written for, all published together.
+
+  Breaking: publish every dynamic component again and build every composition again, because the SDK refuses a publication made before. A language adapter declares `platforms` in its descriptor, takes a `platform` in every method and answers `platformBound`. The agent tool `save_component_source` takes `target`. A body saved while its component is being published is no longer lost.
+
+- [#81](https://github.com/GenoaCMS/genoacms/pull/81) [`556abbd`](https://github.com/GenoaCMS/genoacms/commit/556abbd315a77339ab474707bd5be1db5e712729) Thanks [@Hejtmus](https://github.com/Hejtmus)! - `languages.providers` is now a list, and each language adapter declares which language it is for. A config of the old form does not load any more: change it.
+
+  ```ts
+  // before
+  export const languages = {
+    providers: {
+      typescript: languageProvider("@genoacms/language-adapter-ts", {
+        target: "es2020",
+      }),
+    },
+  };
+
+  // after
+  export const languages = {
+    providers: [
+      languageProvider("@genoacms/language-adapter-ts", { target: "es2020" }),
+    ],
+  };
+  ```
+
+  For language adapters: the descriptor needs `language`, such as `'typescript'`. Update the adapter together with `@genoacms/config`.
+
+- [#77](https://github.com/GenoaCMS/genoacms/pull/77) [`9b9854d`](https://github.com/GenoaCMS/genoacms/commit/9b9854dc4747ec34ef0f36ebce8283851edf8621) Thanks [@Hejtmus](https://github.com/Hejtmus)! - An authentication adapter declares how its users sign in: its first screen, and each step that follows. With several providers the user chooses one, and only that one sees what they enter. A provider can ask for a further step, such as a code.
+
+  **Breaking for authentication adapters:** `authenticate(email, password)` is replaced by `signIn` and `respond(submission)`. An adapter that takes an email and a password changes one line: `...passwordSignIn(authenticate)` from `@genoacms/contracts/authentication`. The rejection `second-factor-required` is replaced by `unsupported-step`.
+
+  **Breaking for adapter tests:** `runAuthenticationConformance` takes identities as `{ subject, email, steps }`, and `secondFactor` is replaced by `severalSteps`.
+
+  `authenticationProvider` takes an optional `{ label }`, which the login page lists the provider by. Its return type, `AuthenticationProviderEntry`, is exported. Failed sign-ins are also counted for an account on the steps after its password.
+
+  The interface says `Sign in` and `Sign out` everywhere. When a session cannot be stored, the login page says that signing in is unavailable, where it showed an error page.
+
+- [#77](https://github.com/GenoaCMS/genoacms/pull/77) [`f361fcd`](https://github.com/GenoaCMS/genoacms/commit/f361fcdd5cd1f3fe7a5de52628be33606243ad5b) Thanks [@Hejtmus](https://github.com/Hejtmus)! - GenoaCMS can keep people's passkeys itself and sign them in with them, switched on by `authentication.passkeys: { origin }` in the config. `authentication.providers` may then be empty, and a person can be declared as `passkey:<subject>` in `authorization.assignments`.
+
+  An authentication provider may no longer be named `passkey`, with the stanza or without it. A config that uses the name has to rename the provider, and its accounts with it.
+
+### Patch Changes
+
+- Updated dependencies [[`b3cddaf`](https://github.com/GenoaCMS/genoacms/commit/b3cddaf9928401ee7fa3c3b6b58985090dbca6b2), [`7584051`](https://github.com/GenoaCMS/genoacms/commit/7584051ceecf36516e29d343a2a00bef9ed340ac), [`ea57a18`](https://github.com/GenoaCMS/genoacms/commit/ea57a18cf4985809e64ba217077608a6f9fa1398), [`556abbd`](https://github.com/GenoaCMS/genoacms/commit/556abbd315a77339ab474707bd5be1db5e712729), [`ec9203e`](https://github.com/GenoaCMS/genoacms/commit/ec9203e537bbd864ab497de6cbd399cc63229721), [`9b9854d`](https://github.com/GenoaCMS/genoacms/commit/9b9854dc4747ec34ef0f36ebce8283851edf8621)]:
+  - @genoacms/contracts@0.5.0
+  - @genoacms/internal@0.5.0
+
 ## 0.4.0
 
 ### Minor Changes
